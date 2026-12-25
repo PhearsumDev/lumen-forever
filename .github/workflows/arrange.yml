@@ -1,0 +1,26 @@
+name: Arrange
+on: push
+permissions:
+  contents: write
+jobs:
+  arrange:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test -f Lumen.toc || exit 0
+          mkdir -p Lumen/Media media test tools/locales .github/ISSUE_TEMPLATE
+          git mv *.tga Lumen/Media/
+          git mv *.png media/
+          git mv bug.yml idea.yml .github/ISSUE_TEMPLATE/
+          git mv test_*.lua mock.lua check_lang.lua render.lua render.py editor.py run.py test/
+          git mv gen_locales.py tr?.py tools/locales/
+          git mv textwidth.py build.sh tools/
+          git mv *.lua Lumen.toc Lumen/
+          printf '%s\n' '__pycache__/' '*.pyc' '*.zip' '.DS_Store' 'Thumbs.db' '.vscode/' '.idea/' 'notes.md' > .gitignore
+          printf '%s\n' '* text=auto' '*.lua text' '*.toc text' '*.tga binary' '*.png binary' > .gitattributes
+          git add -A
+          git config user.name "PhearsumDev"
+          git config user.email "373687226+PhearsumDev@users.noreply.github.com"
+          git commit -m "Sort files into folders"
+          git push
