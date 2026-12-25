@@ -1,4 +1,5 @@
-# Push a tag like v1.20.5 and this makes a release with Lumen-1.20.5.zip attached
+# Publish a release on the website with a new tag like v1.20.5 (or just push the
+# tag), and this fills in the notes from the changelog and attaches the zip.
 name: Release
 on:
   push:
@@ -13,6 +14,13 @@ jobs:
       - name: Check the version and build the zip
         run: bash tools/build.sh "${GITHUB_REF_NAME#v}"
       - name: Publish
-        run: gh release create "$GITHUB_REF_NAME" "Lumen-${GITHUB_REF_NAME#v}.zip" --title "Lumen ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "Lumen $v" --notes-file notes.md
+            gh release upload "$GITHUB_REF_NAME" "Lumen-$v.zip" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "Lumen-$v.zip" --title "Lumen $v" --notes-file notes.md
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
