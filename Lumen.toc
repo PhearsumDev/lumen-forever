@@ -1,0 +1,28 @@
+## Interface: 16001, 120100, 120105, 120107, 11509, 20506, 38002, 40402, 50504
+## Title: |cffb8a6ffLumen|r
+## Notes: Makes your cursor easy to find with rings, glows and trails. Type /lumen to customise.
+## Author: Nick
+## Version: 1.20.5
+## SavedVariables: LumenDB
+## SavedVariablesPerCharacter: LumenCharDB
+## IconTexture: Interface\AddOns\Lumen\Media\ring_soft
+## AddonCompartmentFunc: Lumen_OpenOptions
+## Category: Interface Enhancements
+
+Settings.lua
+Locale.lua
+Locale_deDE.lua
+Locale_esES.lua
+Locale_frFR.lua
+Core.lua
+GCD.lua
+Cast.lua
+GCDTest.lua
+PowerTest.lua
+Swing.lua
+Power.lua
+Fireworks.lua
+Report.lua
+Share.lua
+Options.lua
+Editor.lua

@@ -1,0 +1,18 @@
+# Push a tag like v1.20.5 and this makes a release with Lumen-1.20.5.zip attached
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the version and build the zip
+        run: bash tools/build.sh "${GITHUB_REF_NAME#v}"
+      - name: Publish
+        run: gh release create "$GITHUB_REF_NAME" "Lumen-${GITHUB_REF_NAME#v}.zip" --title "Lumen ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

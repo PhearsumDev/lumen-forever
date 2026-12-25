@@ -1,0 +1,19 @@
+name: Something's wrong
+description: Lumen isn't doing what it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong?
+      description: What happened, what you expected, and what you were doing at the time.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Your Lumen report
+      description: Type /lumen report in the game, press Ctrl+C, and paste it here. It has no character or realm names.
+      render: text
+    validations:
+      required: true
