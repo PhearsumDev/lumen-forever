@@ -2,6 +2,8 @@
 
 **Never lose your cursor again.**
 
+**[Download Lumen on CurseForge](https://www.curseforge.com/wow/addons/lumen-forever)**
+
 Lumen is a World of Warcraft: Forever addon that puts a glowing ring around your mouse cursor and a fading trail behind it, so you can always find it in a crowded fight. It can also show your GCD, casts, swing timer, power and combo points around the cursor, where you're already looking.
 
 ![Lumen's settings](media/2-settings.png)
@@ -21,7 +23,7 @@ Lumen is a World of Warcraft: Forever addon that puts a glowing ring around your
 
 ## Installing
 
-1. Download the zip from the latest release and copy its `Lumen` folder into `World of Warcraft\_forever_\Interface\AddOns\`.
+1. Install [Lumen Forever from CurseForge](https://www.curseforge.com/wow/addons/lumen-forever). The CurseForge app keeps it up to date for you. If you download the zip there instead, copy its `Lumen` folder into `World of Warcraft\_forever_\Interface\AddOns\`.
 2. Fully restart the game. `/reload` doesn't pick up new files.
 3. Type `/lumen`.
 
