@@ -24,6 +24,9 @@ env:
   ADDON: Lumen
   TITLE: Lumen
   ON_CURSEFORGE: "1.20.5"  # uploaded by hand before this workflow, so never sent again
+  # The game versions to list on CurseForge, as Interface numbers: Forever and retail.
+  # Try Lumen on a version before adding it here. The TOC can name more than these.
+  INTERFACES: "16001 120105"
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -81,9 +84,9 @@ jobs:
             exit 1
           fi
 
-          # Turn the TOC's Interface numbers into CurseForge game versions
+          # Turn the Interface numbers into CurseForge game versions
           ids=""
-          for i in $(sed -n 's/^## Interface: *//p' "$ADDON/$ADDON.toc" | tr -d '\r' | tr ',' ' '); do
+          for i in $INTERFACES; do
             case $i in
               11???) type=67408 ;;  # Classic Era
               16???) type=88568 ;;  # Forever
@@ -105,7 +108,7 @@ jobs:
             fi
           done
           if [ -z "$ids" ]; then
-            echo "::error::None of the TOC's Interface numbers are on CurseForge"
+            echo "::error::None of the game versions in INTERFACES are on CurseForge"
             exit 1
           fi
 
