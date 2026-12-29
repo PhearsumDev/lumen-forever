@@ -47,7 +47,7 @@ If you've put a backup in `Settings.lua`, copy it somewhere safe before you upda
 
 ## Game versions
 
-Built for and tested on World of Warcraft: Forever. The TOC also lists current retail and the Classic versions, but they get much less testing.
+Built for and tested on World of Warcraft: Forever. It's also listed for retail 12.1.5, where it should work but hasn't had the same testing. The Classic versions aren't supported: Lumen hasn't been tested on them.
 
 ## Reporting a bug
 
