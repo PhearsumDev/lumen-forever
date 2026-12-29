@@ -514,6 +514,54 @@ local function ColourRow(p, label, def, tip, enabledFn, showIf)
     return row
 end
 
+-- a few colours on one row, each a dot and a name; clicking one opens the
+-- swatches underneath. items = { { prefix, label, key }, ... }; pick(key) is told which
+local function ColourDots(p, get, items, pick, enabledFn, showIf)
+    local row = CreateFrame("Frame", nil, p.frame)
+    row:SetSize(p.w, ROW)
+    local w = (p.w - 6 * (#items - 1)) / #items
+    row.buttons = {}
+    for i, it in ipairs(items) do
+        local x = it[1]
+        local b = CreateFrame("Button", nil, row)
+        b:SetSize(w, 21)
+        b:SetPoint("LEFT", (i - 1) * (w + 6), 0)
+        local bg = Fill(b, C.card); bg:SetAllPoints()
+        local dot = b:CreateTexture(nil, "ARTWORK")
+        dot:SetTexture(MEDIA .. "ui_knob"); dot:SetSize(9, 9); dot:SetPoint("LEFT", 8, 0)
+        local fs = OneLine(Text(b, 11, C.dim, "LEFT")); fs:SetPoint("LEFT", 22, 0)
+        fs.lumenFitW = w - 26
+        fs:SetText(it[2])
+        local pop = CreateFrame("Frame", nil, row)
+        pop:SetSize(274, 34)
+        pop:SetPoint("TOPRIGHT", row, "BOTTOMRIGHT", 4, 1)
+        pop:SetFrameLevel(p.frame:GetFrameLevel() + 40)
+        pop:EnableMouse(true)
+        Fill(pop, C.card):SetAllPoints()
+        Border(pop, { C.accent[1], C.accent[2], C.accent[3], 0.7 })
+        Swatches(pop, 258, function() local t = get(); return t[x .. "r"], t[x .. "g"], t[x .. "b"] end,
+            function(r, g, bl) local t = get(); t[x .. "r"], t[x .. "g"], t[x .. "b"] = r, g, bl; pick(it[3]) end, ClosePop):SetPoint("CENTER")
+        pop:Hide()
+        pop:SetScript("OnHide", function(self) self:Hide(); if openPop == self then openPop = nil end end)
+        b:SetScript("OnEnter", function() bg:SetColorTexture(unpack(C.cardHi)) end)
+        b:SetScript("OnLeave", function() bg:SetColorTexture(unpack(C.card)) end)
+        b:SetScript("OnClick", function()
+            Sound(true)
+            local was = pop:IsShown()
+            ClosePop()
+            if not was then pop:Show(); openPop = pop end
+            pick(it[3])
+        end)
+        Tooltip(b, it[2], "Click to change the colour.")
+        table.insert(refreshers, function() local t = get(); dot:SetVertexColor(t[x .. "r"], t[x .. "g"], t[x .. "b"], 1) end)
+        b.pop = pop
+        row.buttons[i] = b
+    end
+    if enabledFn then table.insert(refreshers, function() row:SetAlpha(enabledFn() and 1 or 0.4) end) end
+    Add(p, row, ROW, showIf)
+    return row
+end
+
 -- X and Y: exact steps to go with dragging
 local function StepRow(p, label, get, set, tip, showIf)
     local row = RowBase(p, "Frame", label, 110, tip, nil, showIf)
@@ -626,8 +674,9 @@ local function View(key)
     return view
 end
 
--- editing: true on the editor page (parts dim, light up and can be clicked), false on Looks
-local function BuildStage(page, editing)
+-- editing: true on the editor page (parts dim, light up and can be clicked), false on Looks.
+-- react (the Reactions page): called every frame, returns the reaction to draw and its caption
+local function BuildStage(page, editing, react)
     local st = CreateFrame("Button", nil, page)
     st:SetSize(LW, LW)
     st:SetPoint("TOPLEFT", page, "TOPLEFT", LX, -TOP)
@@ -689,6 +738,8 @@ local function BuildStage(page, editing)
     caption:SetPoint("BOTTOM", 0, 8)
     local captionNow
 
+    local pings = react and ns.BuildPings(art)
+
     local radii = {}
     st.radii, st.scaleNow, st.hot, st.lit = radii, 1, nil, {}
     st.art = art
@@ -722,7 +773,7 @@ local function BuildStage(page, editing)
             if not editing or sel == key then return 1 end
             return st.hot == key and 0.8 or REST
         end
-        if editing and sel == key then return GHOST end
+        if (editing and sel == key) or (react and key == "ring") then return GHOST end
     end
     local function Track(t, path, size, a) t:SetTexture(path); Centre(t, size); t:SetVertexColor(GREY[1], GREY[2], GREY[3], 0.18 * a); t:Show() end
 
@@ -730,17 +781,18 @@ local function BuildStage(page, editing)
         local r = D.ring
         local style = ns.RING_STYLES[r.style] or ns.RING_STYLES[1]
         a = a * (0.35 + 0.65 * r.alpha)
-        local cr, cg, cb = ns.RingColor()
-        local size = r.size * sc * TexScale(style) * (r.pulse and (1 + sin(GetTime() * r.pulseSpeed * pi * 2) * r.pulseDepth) or 1) * tighten
+        local cr, cg, cb = ns.Tint(false, ns.RingColor())
+        local rsize = ns.RingSize(D) * sc * (1 + (st.flare or 0) * 0.9)
+        local size = rsize * TexScale(style) * (r.pulse and (1 + sin(GetTime() * r.pulseSpeed * pi * 2) * r.pulseDepth) or 1) * tighten
         if r.spin ~= 0 and style.kind ~= "reticle" and not style.laurel then spin = (spin + r.spin * elapsed * pi / 180) % (pi * 2) else spin = 0 end
         ringTex:SetTexture(MEDIA .. (style.laurel and style.tex or (style.ringTex or style.tex)))
         Centre(ringTex, size); Rotate(ringTex, spin)
-        if style.fullColour then ringTex:SetVertexColor(1, 1, 1, a) else ringTex:SetVertexColor(cr, cg, cb, a) end
+        if style.fullColour then local fr, fg, fb = ns.Tint(false, 1, 1, 1); ringTex:SetVertexColor(fr, fg, fb, a) else ringTex:SetVertexColor(cr, cg, cb, a) end
         ringTex:Show()
-        local gs = r.size * sc / ns.RING_FRACTION
+        local gs = rsize / ns.RING_FRACTION
         if r.halo and style.kind ~= "reticle" then Centre(ringHalo, gs); ringHalo:SetVertexColor(cr, cg, cb, r.haloAlpha * a); ringHalo:Show() else ringHalo:Hide() end
         if r.shadow and style.kind ~= "reticle" then Centre(ringShadow, gs); ringShadow:SetVertexColor(0, 0, 0, r.shadowAlpha * a); ringShadow:Show() else ringShadow:Hide() end
-        radii.ring = r.size * sc / 2
+        radii.ring = rsize / 2
     end
 
     local function DrawTrail(D, sc, a)
@@ -762,6 +814,7 @@ local function BuildStage(page, editing)
                 if ts.fullColour then r, g, b = 1, 1, 1
                 elseif t.rainbow then r, g, b = ns.HSV(now * 0.35 - i * 0.04, 0.6, 1)
                 else r, g, b = Own(t) end
+                r, g, b = ns.Tint(true, r, g, b)
                 local sz = max(3, t.size * sc * 0.62 * (t.shrink and 1 - 0.75 * k or 1))
                 dot:SetTexture(MEDIA .. ts.tex)
                 dot:SetBlendMode(t.additive and "ADD" or "BLEND")
@@ -999,7 +1052,7 @@ local function BuildStage(page, editing)
     st:SetScript("OnUpdate", function(self, elapsed)
         if not db() then return end
         local now = GetTime()
-        local key = editing and sel or nil
+        local key = editing and sel or react and "ring" or nil
         local D = View(key)
         st.hot = editing and not st.drag and PartUnderMouse() or nil
         offNote:SetShown(not D.enabled)
@@ -1013,6 +1066,7 @@ local function BuildStage(page, editing)
         if key == "sword" and not PART.sword.get() then                -- turning it on puts everything else away, so show it alone
             for _, p in ipairs(PARTS) do if p.key ~= "sword" then lit[p.key] = nil end end
         end
+        if react then lit.sword = nil end                              -- it's the ring that reacts
         for k in pairs(radii) do radii[k] = nil end
 
         -- to scale: as big as fits
@@ -1020,12 +1074,20 @@ local function BuildStage(page, editing)
             lit.power and ns.PowerRadius(D) * 2 + 12 or 0, lit.sonar and D.sonar.size or 0)
         if lit.sword then outer = max(outer, (D.sword.length + max(abs(D.sword.right), abs(D.sword.down))) * 1.35) end
         local sc = min(4, 262 / outer)
+        if react then sc = min(2.4, 215 / (outer * (1 + D.hover.by / 100))) end        -- room to grow, and for the pings
         st.scaleNow = sc
         hub:ClearAllPoints()
         hub:SetPoint("CENTER", st, "CENTER", D.ring.offsetX * sc, -D.ring.offsetY * sc)
 
         -- the part you're editing replays every few seconds; everything else holds still
         local function Cycle(k) if key == k and D.enabled then return (now - selectedAt) % CYCLE end end
+
+        local rx, rcaption
+        if react then
+            rx, rcaption = react(now, elapsed)
+            st.flare = rx.shake
+            ns.SetHover(1 + rx.grow * D.hover.by / 100, rx.tint, rx.r, rx.g, rx.b, D.hover.trail)
+        end
 
         local tighten = 1
         local pl = Cycle("gcd") and Plan(D, now) or nil
@@ -1039,6 +1101,19 @@ local function BuildStage(page, editing)
         if lit.sonar then DrawSonar(D, sc, lit.sonar, now) else ping:Hide() end
         if lit.fireworks then DrawFireworks(D, lit.fireworks, now) else HideSet(sparks) end
         if lit.sword then DrawSword(D, sc, lit.sword, now) else HideSet(blade, ball, core, bolts) end
+
+        if react then
+            st.caption = D.enabled and rcaption or nil
+            if D.enabled then
+                local ox, oy = D.ring.offsetX * sc, -D.ring.offsetY * sc
+                local r, g, b = ns.Tint(false, ns.RingColor())
+                pings.Draw(rx, hub, "CENTER", 0, 0, ns.RingSize(D) * sc / 2, ns.OuterRadius(D) * sc, sc,
+                    LW / 2 + ox, LW / 2 - ox, LW / 2 - oy, LW / 2 + oy - 26, r, g, b, 1)       -- stopping short of the caption
+            else
+                pings.Hide()
+            end
+            ns.SetHover()
+        end
 
         if st.caption ~= captionNow then captionNow = st.caption; caption:SetText(captionNow or "") end
 
@@ -1649,7 +1724,146 @@ local function BuildLooks(page)
 end
 
 ------------------------------------------------------------------------
--- Page 3: behaviour
+-- Page 3: reactions. What Lumen does when you hover, hold a key or shake.
+-- The picture acts out one of them at a time: whichever's picked underneath,
+-- or whichever setting you last touched.
+------------------------------------------------------------------------
+local EFFECT = { ping = "Ping", light = "Light", lines = "Lines" }
+
+local function BuildReactions(page)
+    Bar(page, "Reactions")
+    local h, k = function() return db().hover end, function() return db().keys end
+    local chips, playing, playedAt = {}, "enemy", GetTime()
+    local rx, want = ns.NewReaction(), {}
+
+    local function Play(what)
+        playing, playedAt = what, GetTime()
+        for _, c in ipairs(chips) do c.Show_() end
+    end
+
+    -- half a second at rest, then the reaction, then rest again
+    local CAPTION = { enemy = "Enemy", neutral = "Neutral", friend = "Friendly", object = "Object",
+                      shift = "Shift", ctrl = "Ctrl", alt = "Alt", shake = "Shake to flare" }
+    local function React(now, elapsed)
+        local at = (now - playedAt) % CYCLE
+        local on = at > 0.5 and at < 3.4
+        local caption = CAPTION[playing]
+        local grow, kind = false, nil
+        for _, e in ipairs(ns.PING_EFFECTS) do want[e] = false end
+        rx.shake = 0
+        local effect = k()[playing]
+        if playing == "shake" then
+            if not db().general.shake then caption = caption .. "  \194\183  off" end
+            if at > 0.5 and at < 1.6 then rx.shake = sin((at - 0.5) / 1.1 * pi) end
+        elseif effect then                                 -- one of the keys
+            if effect == "none" then
+                caption = caption .. "  \194\183  off"
+            else
+                want[effect] = on
+                caption = caption .. "  \194\183  " .. (EFFECT[effect] or effect)
+                if not k().enabled then caption = caption .. "  \194\183  off" end
+            end
+        else
+            grow, kind = on and h().grow, on and h().colour and playing or nil
+            if not (h().grow or h().colour) then           -- all off: show what it would do
+                grow, kind = on, on and playing or nil
+                caption = caption .. "  \194\183  off"
+            end
+        end
+        if not effect and not PART.ring.get() then caption = "Your ring is switched off" end
+        ns.StepReaction(rx, h(), elapsed, grow, kind, want)
+        return rx, caption
+    end
+
+    local stage = BuildStage(page, false, React)
+    page.stage, page.Play = stage, Play
+
+    -- under the picture: what to act out
+    local function Label(y, text)
+        local fs = OneLine(Text(page, 11, C.dim, "LEFT"))
+        fs:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, y)
+        fs.lumenFitW = LW
+        fs:SetText(text)
+    end
+    page.chips = {}
+    local function Chip(what, label, x, y, w, tip)
+        local b = CreateFrame("Button", nil, page)
+        b:SetSize(w, 28)
+        b:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", x, y)
+        local bg = Fill(b, C.card); bg:SetAllPoints()
+        Border(b)
+        local fs = OneLine(Text(b, 12, C.text)); fs:SetPoint("CENTER"); fs.lumenFitW = w - 12
+        fs:SetText(label)
+        function b.Show_()
+            local on = playing == what
+            bg:SetColorTexture(unpack(on and C.cardHi or C.card))
+            if on then b:SetBorderColor(C.accent[1], C.accent[2], C.accent[3], 1) else b:SetBorderColor(unpack(C.line)) end
+        end
+        b:SetScript("OnEnter", function() bg:SetColorTexture(unpack(C.cardHi)) end)
+        b:SetScript("OnLeave", function() b.Show_() end)
+        b:SetScript("OnClick", function() Sound(true); Play(what) end)
+        Tooltip(b, label, tip)
+        chips[#chips + 1] = b
+        page.chips[what] = b
+    end
+    local SHOWS = "Shows it in the picture. Nothing changes on your cursor."
+    Label(-12, "Show me hovering over")
+    Chip("enemy", "Enemy", 0, -30, 147, SHOWS); Chip("neutral", "Neutral", 153, -30, 147, SHOWS)
+    Chip("friend", "Friendly", 0, -64, 147, SHOWS); Chip("object", "Object", 153, -64, 147, SHOWS)
+    Label(-106, "Show me holding")
+    for i, def in ipairs(ns.PING_KEYS) do Chip(def[1], def[2], (i - 1) * 102, -124, 96, SHOWS) end
+
+    -- the settings
+    local p = NewPanel(page, RX, -TOP, RW)
+    page.panel = p
+    local growOn, colourOn = function() return h().grow end, function() return h().colour end
+    local function Hover() if playing == "shake" or k()[playing] then Play("enemy") end end
+
+    Heading(p, "Hovering")
+    SwitchRow(p, "Grow over what you can click", growOn, function(v) h().grow = v; Hover() end,
+        "Your ring swells a little over people, creatures and things like herbs, chests and mailboxes. Your timers grow with it. Nameplates and unit frames count too.")
+    SliderRow(p, "Grow by", 10, 60, 5, function() return h().by end, function(v) h().by = v; Hover() end,
+        function(v) return v .. "%" end, nil, growOn)
+    SwitchRow(p, "Colour by who it is", colourOn, function(v) h().colour = v; Hover() end,
+        "Your ring takes on a colour for enemies, neutral creatures and friends. Everything else about it stays as it is.")
+    ColourDots(p, h, { { "e_", "Enemy", "enemy" }, { "n_", "Neutral", "neutral" }, { "f_", "Friendly", "friend" } }, Play, colourOn)
+    SwitchRow(p, "Colour the trail too", function() return h().trail end, function(v) h().trail = v; Hover() end,
+        "Off, only the ring changes colour.", colourOn)
+    SwitchRow(p, "Also over buttons and bags", function() return h().ui end, function(v) h().ui = v end,
+        "Grows over the game's own buttons as well. Off, your ring stays calm as you cross your action bars.", growOn)
+    NoteRow(p, "The game is hiding who's who in combat, so the colours only show outside it.", 34,
+        function() return h().colour and ns.hoverSeen.combat.locked > 0 and ns.hoverSeen.combat.ok == 0 end)
+
+    Heading(p, "Holding a key")
+    local keysOn = function() return k().enabled end
+    SwitchRow(p, "Show my cursor", keysOn, function(v)
+            k().enabled = v
+            if not k()[playing] then Play("shift") end
+        end, "Hold a key and Lumen shows you where your cursor is, for as long as you hold it. It works after Lumen has faded out, too.")
+    local opts = {
+        { "none", "Off" },
+        { "ping", "Ping", tip = "Rings close in on your cursor." },
+        { "light", "Light", tip = "A soft glow around your cursor. It brightens and never darkens the game." },
+        { "lines", "Lines", tip = "Lines across the whole screen that meet at your cursor." },
+    }
+    for _, def in ipairs(ns.PING_KEYS) do
+        local key = def[1]
+        ChoiceRow(p, def[2], opts, function() return k()[key] end, function(v) k()[key] = v; Play(key) end, nil, keysOn)
+    end
+    SliderRow(p, "Hold for", 0, 1, 0.05, function() return k().hold end, function(v) k().hold = v end,
+        function(v) return string.format("%.2fs", v) end, "How long you hold the key before anything shows, so your keybinds don't set it off.", keysOn)
+
+    Heading(p, "Shaking")
+    SwitchRow(p, "Shake to flare", function() return db().general.shake end, function(v) db().general.shake = v; Play("shake") end,
+        "Wiggle the mouse quickly and the ring swells up so you can spot it instantly.")
+    NoteRow(p, "Sonar and fireworks go off on a shake as well, when they're switched on.", 34)
+
+    for _, c in ipairs(chips) do c.Show_() end
+    page.Restart = function() playedAt = GetTime() end
+end
+
+------------------------------------------------------------------------
+-- Page 4: behaviour
 ------------------------------------------------------------------------
 local function BuildBehaviour(page)
     Bar(page, "Behaviour", nil, nil, nil, "profile")
@@ -1701,11 +1915,6 @@ local function BuildBehaviour(page)
         function(v) return v == 0 and "off" or string.format("%.1fs", 1 + (v - 1) * 0.5) end,
         "Fades away when the mouse sits still and pops back the moment you move it.")
 
-    Heading(L, "Find my cursor")
-    SwitchRow(L, "Shake to flare", function() return g().shake end, function(v) g().shake = v end,
-        "Wiggle the mouse quickly and the ring swells up so you can spot it instantly.")
-    NoteRow(L, "Lost it in a big fight? Give the mouse a quick shake and your ring flares out, then settles back. Sonar reacts to a shake too.", 60)
-
     Heading(L, "Start again")
     local again = CreateFrame("Frame", nil, L.frame); again:SetSize(L.w, 30)
     local reset = FlatButton(again, "Reset to defaults", 150, 26, function()
@@ -1733,9 +1942,9 @@ local function BuildBehaviour(page)
     Add(R, keep, 32)
     Heading(R, "Commands")
     NoteRow(R, "|cffffffff/lumen|r  open these settings\n|cffffffff/lumen toggle|r  switch on / off\n|cffffffff/lumen undo|r, |cffffffff/lumen reset|r  undo, defaults\n"
-        .. "|cffffffff/lumen gcd|r, |cffffffffswing|r or |cffffffffpower|r  edit that part\n|cffffffff/lumen share|r, |cffffffff/lumen import|r  look codes\n"
+        .. "|cffffffff/lumen gcd|r, |cffffffffswing|r or |cffffffffpower|r  edit that part\n|cffffffff/lumen reactions|r  hovering and key pings\n|cffffffff/lumen share|r, |cffffffff/lumen import|r  look codes\n"
         .. "|cffffffff/lumen surprise|r  roll a random look\n|cffffffff/lumen tour|r  show me around\n|cffffffff/lumen window|r  the standalone window\n"
-        .. "|cffffffff/lumen report|r  copy a report for bug reports\n|cffffffff/lumen cursortest|r  sword cursor (test)", 170)
+        .. "|cffffffff/lumen report|r  copy a report for bug reports\n|cffffffff/lumen cursortest|r  sword cursor (test)", 186)
 
     local ver = Text(page, 10, C.dim, "RIGHT")
     ver:SetPoint("BOTTOMRIGHT", -20, 10)
@@ -1886,8 +2095,10 @@ end
 local PAGES = {
     { "Cursor", BuildEditor, "Your cursor" },
     { "Looks", BuildLooks, "Looks" },
+    { "Reactions", BuildReactions, "Reactions" },
     { "Behaviour", BuildBehaviour, "Behaviour" },
 }
+if not ns.BuildPings then table.remove(PAGES, 3) end      -- updated without restarting: the game hasn't seen Reactions.lua yet
 -- names from before 1.20, and the slash commands: the part they open
 local ALIAS = { Overview = "ring", Ring = "ring", Trail = "trail", GCD = "gcd", Swing = "swing", Power = "power",
                 Extras = "sonar", Sonar = "sonar", Fireworks = "fireworks", Sword = "sword" }
@@ -1896,6 +2107,7 @@ local function Opened(page, i)
     Refresh()
     UI.FitAll(); ns.Relayout()                          -- fonts can measure late the first time
     if i == 1 then selectedAt = GetTime(); Welcome(page) end
+    if page.Restart then page.Restart() end
 end
 
 -- Lumen's own window: /lumen window, or /lumen in combat

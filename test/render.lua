@@ -15,7 +15,7 @@ M.SetAllPoints = function(s, r) s._pts = {}; s:SetPoint("TOPLEFT", r or rawget(s
 M.CreateTexture = function(s, n, layer, _, sub) local t = CreateFrame("Texture", n, s); t._layer, t._sub = layer or "ARTWORK", sub or 0; return t end
 M.SetColorTexture = function(s, r, g, b, a) s._tex, s._ct = nil, { r, g, b, a or 1 } end
 M.SetTexture = function(s, p) assert(type(p) == "string"); s._tex, s._ct = p, nil end
-M.SetTexCoord = function(s, a, b, c, d) s._tc = { a, b, c, d } end
+M.SetTexCoord = function(s, a, b, c, d, e) if e then s._tc = nil; s._turn = true else s._tc = { a, b, c, d }; s._turn = nil end end
 M.SetRotation = function(s, a) s._rot = a end
 M.SetTextColor = function(s, r, g, b, a) s._col = { r, g, b, a or 1 } end
 M.SetJustifyH = function(s, j) s._just = j end
@@ -81,7 +81,7 @@ function Dump(root)
             local q = fr; while q and q ~= root do a = a * q:GetAlpha(); if rawget(q, "_clip") and not clip then clip = { Rect(q) } end; depth = depth + 1; lvl = lvl + (q._level > 1 and q._level or 1) ; q = rawget(q, "_parent") end
             local l, b, r, t = Rect(o)
             out[#out + 1] = { kind = o._kind, l = l, b = b, r = r, t = t, a = a, lvl = lvl, layer = LAYERS[rawget(o, "_layer") or "OVERLAY"], sub = rawget(o, "_sub") or 0, i = i,
-                tex = rawget(o, "_tex"), ct = rawget(o, "_ct"), vc = rawget(o, "_vc"), tc = rawget(o, "_tc"), rot = rawget(o, "_rot"), add = rawget(o, "_blend") == "ADD",
+                tex = rawget(o, "_tex"), ct = rawget(o, "_ct"), vc = rawget(o, "_vc"), tc = rawget(o, "_tc"), rot = rawget(o, "_rot"), turn = rawget(o, "_turn"), add = rawget(o, "_blend") == "ADD",
                 text = rawget(o, "_text"), col = rawget(o, "_col"), fs = rawget(o, "_fs"), just = rawget(o, "_just"), wrap = rawget(o, "_w") > 0, clip = clip,
                 swt = rawget(o, "_swt"), swc = rawget(o, "_swc"), k = rawget(o, "_cs") and (NOW - o._cs) / o._cl }
         end

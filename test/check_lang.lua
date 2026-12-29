@@ -11,7 +11,7 @@ DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) tips[#tips + 1] = m end }
 LoadLumen(); Fire("ADDON_LOADED", "Lumen"); Fire("PLAYER_LOGIN"); RunTimers(); RunTimers()
 assert(NS.Language() == LANG, "follows the game language: " .. NS.Language())
 SlashCmdList.LUMEN("")
-for _, name in ipairs({ "Overview", "Looks", "Ring", "Trail", "GCD", "Swing", "Power", "Extras", "Sword", "Behaviour" }) do NS.OpenTab(name); Tick(2) end
+for _, name in ipairs({ "Overview", "Looks", "Ring", "Trail", "GCD", "Swing", "Power", "Extras", "Sword", "Reactions", "Behaviour" }) do NS.OpenTab(name); Tick(2) end
 SlashCmdList.LUMEN("window"); Tick(2)
 for _, o in ipairs(ALL) do local f = o._scripts and o._scripts.OnEnter; if f then pcall(f, o) end end
 for _, cmd in ipairs({ "help", "thanks", "winter", "share", "import", "toggle", "toggle", "surprise" }) do pcall(SlashCmdList.LUMEN, cmd); Tick(1) end

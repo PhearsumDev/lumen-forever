@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.21.0
+
+**Reactions.** A new tab in Lumen's settings, for things your cursor does in
+response to you. It's all off to start with, so nothing changes until you
+switch it on. Type `/lumen reactions` to go straight there.
+
+**Hovering.** Your ring can grow when it's over something you can click:
+people, creatures, herbs, chests, mailboxes. It can also take on a colour for
+who it is: red for enemies, yellow for neutral, green for friendly, or any
+colours you pick. Set how much it grows, whether the trail changes colour
+too, and whether buttons and bags count.
+
+**Key pings.** Hold Shift, Ctrl or Alt and Lumen shows you where your cursor
+is. Give each key its own:
+
+- **Ping:** rings close in on your cursor
+- **Light:** a soft glow around it
+- **Lines:** crosshairs across the whole screen
+
+A ping waits a quarter of a second before it shows, so your keybinds don't
+set it off, and you can make that longer or shorter. Typing in chat never
+sets one off. If you have Lumen fade out when idle, holding a key brings it
+back.
+
+The picture on the new tab acts out each one, so you can see it before you
+use it. **Shake to flare** has moved there from Behaviour.
+
+`/lumen report` now says whether the game lets Lumen see who's an enemy and
+who's a friend.
+
+**When you update:** this adds a new file, so fully restart the game rather
+than using `/reload`. If you keep a backup in `Settings.lua`, copy it
+somewhere first, because the new version comes with a blank one.
+
 ## 1.20.5
 
 **A new settings screen.** Everything about your cursor is now on one page,
