@@ -1,0 +1,1010 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,0 +3,34 @@
++## 1.21.0
++
++**Reactions.** A new tab in Lumen's settings, for things your cursor does in
++response to you. It's all off to start with, so nothing changes until you
++switch it on. Type `/lumen reactions` to go straight there.
++
++**Hovering.** Your ring can grow when it's over something you can click:
++people, creatures, herbs, chests, mailboxes. It can also take on a colour for
++who it is: red for enemies, yellow for neutral, green for friendly, or any
++colours you pick. Set how much it grows, whether the trail changes colour
++too, and whether buttons and bags count.
++
++**Key pings.** Hold Shift, Ctrl or Alt and Lumen shows you where your cursor
++is. Give each key its own:
++
++- **Ping:** rings close in on your cursor
++- **Light:** a soft glow around it
++- **Lines:** crosshairs across the whole screen
++
++A ping waits a quarter of a second before it shows, so your keybinds don't
++set it off, and you can make that longer or shorter. Typing in chat never
++sets one off. If you have Lumen fade out when idle, holding a key brings it
++back.
++
++The picture on the new tab acts out each one, so you can see it before you
++use it. **Shake to flare** has moved there from Behaviour.
++
++`/lumen report` now says whether the game lets Lumen see who's an enemy and
++who's a friend.
++
++**When you update:** this adds a new file, so fully restart the game rather
++than using `/reload`. If you keep a backup in `Settings.lua`, copy it
++somewhere first, because the new version comes with a blank one.
++
+diff --git a/Lumen/Core.lua b/Lumen/Core.lua
+--- a/Lumen/Core.lua
++++ b/Lumen/Core.lua
+@@ -5 +5 @@
+-ns.VERSION = "1.20.5"   -- keep in step with ## Version in Lumen.toc
++ns.VERSION = "1.21.0"   -- keep in step with ## Version in Lumen.toc
+@@ -71,0 +72,6 @@
++    -- 1.21 hovering: grow over things you can click, by so many per cent; colour by who it is.
++    -- e_ = enemies, n_ = neutral, f_ = friends; trail = the trail takes the colour too; ui = buttons and bags count
++    hover = { grow = false, by = 25, colour = false, trail = true, ui = false,
++              e_r = 1.0, e_g = 0.29, e_b = 0.24, n_r = 1.0, n_g = 0.82, n_b = 0.24, f_r = 0.31, f_g = 0.88, f_b = 0.35 },
++    -- 1.21 key pings: what holding each key shows ("none", "ping", "light" or "lines"), after so many seconds
++    keys = { enabled = false, shift = "ping", ctrl = "none", alt = "none", hold = 0.25 },
+@@ -369,0 +376,14 @@
++-- Hovering (Reactions.lua) makes the ring and everything around it bigger and
++-- colours the ring. It's set just before drawing and cleared straight after,
++-- both here and in the settings picture, so nothing else ever sees it.
++local hoverGrow, hoverTint, hoverR, hoverG, hoverB, hoverTrail = 1, 0, 1, 1, 1, false
++function ns.SetHover(grow, tint, r, g, b, trail)
++    hoverGrow, hoverTint, hoverTrail = grow or 1, tint or 0, trail
++    if r then hoverR, hoverG, hoverB = r, g, b end
++end
++function ns.RingSize(D) return D.ring.size * hoverGrow end
++function ns.Tint(forTrail, r, g, b)
++    if hoverTint == 0 or (forTrail and not hoverTrail) then return r, g, b end
++    return r + (hoverR - r) * hoverTint, g + (hoverG - g) * hoverTint, b + (hoverB - b) * hoverTint
++end
++
+@@ -501 +521,3 @@
+-    local cr, cg, cb = RingColor()
++    local cr, cg, cb = ns.Tint(false, RingColor())
++    local fr, fg, fb = ns.Tint(false, 1, 1, 1)              -- for rings with their own colours
++    local rsize = ns.RingSize(db)
+@@ -511 +533 @@
+-        local box = r.size * pulse
++        local box = rsize * pulse
+@@ -543 +565 @@
+-        Place(runeTex, self, x, y, r.size / 0.8 * grow)     -- outer ring at 80% of the texture
++        Place(runeTex, self, x, y, rsize / 0.8 * grow)     -- outer ring at 80% of the texture
+@@ -547 +569 @@
+-        local gs = r.size / RING_FRACTION * grow
++        local gs = rsize / RING_FRACTION * grow
+@@ -563 +585 @@
+-        local size = r.size * pulse * (1 + flare * 1.8) / RING_FRACTION
++        local size = rsize * pulse * (1 + flare * 1.8) / RING_FRACTION
+@@ -565 +587 @@
+-        if style.fullColour then ring:SetVertexColor(1, 1, 1, a) else ring:SetVertexColor(cr, cg, cb, a) end
++        if style.fullColour then ring:SetVertexColor(fr, fg, fb, a) else ring:SetVertexColor(cr, cg, cb, a) end
+@@ -585 +607 @@
+-                tw:SetVertexColor(1, 1, 1, a * (0.15 + 0.85 * k * k))
++                tw:SetVertexColor(fr, fg, fb, a * (0.15 + 0.85 * k * k))
+@@ -786,0 +809 @@
++    if ns.KeysTick and ns.KeysTick(elapsed) then lastMoveTime = clock end      -- a key ping wakes Lumen up
+@@ -824,0 +848 @@
++    if ns.UpdateReactions then ns.UpdateReactions(self, rx, ry, elapsed, show, visAlpha) end
+@@ -864,0 +889 @@
++        tr, tg, tb = ns.Tint(true, tr, tg, tb)
+@@ -896 +921 @@
+-                        local cr, cg, cb = HSV(p.hue, 0.6, 1)
++                        local cr, cg, cb = ns.Tint(true, HSV(p.hue, 0.6, 1))
+@@ -916,0 +942 @@
++    ns.SetHover()
+@@ -1476 +1502 @@
+-local ORDER = { "enabled", "ring", "trail", "general", "sonar", "fireworks", "gcd", "cast", "swing", "power", "sword" }
++local ORDER = { "enabled", "ring", "trail", "general", "hover", "keys", "sonar", "fireworks", "gcd", "cast", "swing", "power", "sword" }
+@@ -1543,0 +1570,2 @@
++    elseif msg == "reactions" or msg == "hover" or msg == "keys" then
++        ns.OpenTab("Reactions")
+@@ -1559 +1587 @@
+-        Print("/lumen – open settings   /lumen window – standalone window   /lumen tour – show me around   /lumen report – copy a bug report   /lumen share, /lumen import – look codes   /lumen toggle – on/off   /lumen reset – defaults   /lumen undo – undo   /lumen gcd – GCD ring and casts   /lumen swing – swing timer   /lumen power – power and combo points   /lumen cursortest – sword cursor test")
++        Print("/lumen – open settings   /lumen window – standalone window   /lumen tour – show me around   /lumen report – copy a bug report   /lumen share, /lumen import – look codes   /lumen toggle – on/off   /lumen reset – defaults   /lumen undo – undo   /lumen gcd – GCD ring and casts   /lumen swing – swing timer   /lumen power – power and combo points   /lumen reactions – hovering and key pings   /lumen cursortest – sword cursor test")
+diff --git a/Lumen/Editor.lua b/Lumen/Editor.lua
+--- a/Lumen/Editor.lua
++++ b/Lumen/Editor.lua
+@@ -516,0 +517,48 @@
++-- a few colours on one row, each a dot and a name; clicking one opens the
++-- swatches underneath. items = { { prefix, label, key }, ... }; pick(key) is told which
++local function ColourDots(p, get, items, pick, enabledFn, showIf)
++    local row = CreateFrame("Frame", nil, p.frame)
++    row:SetSize(p.w, ROW)
++    local w = (p.w - 6 * (#items - 1)) / #items
++    row.buttons = {}
++    for i, it in ipairs(items) do
++        local x = it[1]
++        local b = CreateFrame("Button", nil, row)
++        b:SetSize(w, 21)
++        b:SetPoint("LEFT", (i - 1) * (w + 6), 0)
++        local bg = Fill(b, C.card); bg:SetAllPoints()
++        local dot = b:CreateTexture(nil, "ARTWORK")
++        dot:SetTexture(MEDIA .. "ui_knob"); dot:SetSize(9, 9); dot:SetPoint("LEFT", 8, 0)
++        local fs = OneLine(Text(b, 11, C.dim, "LEFT")); fs:SetPoint("LEFT", 22, 0)
++        fs.lumenFitW = w - 26
++        fs:SetText(it[2])
++        local pop = CreateFrame("Frame", nil, row)
++        pop:SetSize(274, 34)
++        pop:SetPoint("TOPRIGHT", row, "BOTTOMRIGHT", 4, 1)
++        pop:SetFrameLevel(p.frame:GetFrameLevel() + 40)
++        pop:EnableMouse(true)
++        Fill(pop, C.card):SetAllPoints()
++        Border(pop, { C.accent[1], C.accent[2], C.accent[3], 0.7 })
++        Swatches(pop, 258, function() local t = get(); return t[x .. "r"], t[x .. "g"], t[x .. "b"] end,
++            function(r, g, bl) local t = get(); t[x .. "r"], t[x .. "g"], t[x .. "b"] = r, g, bl; pick(it[3]) end, ClosePop):SetPoint("CENTER")
++        pop:Hide()
++        pop:SetScript("OnHide", function(self) self:Hide(); if openPop == self then openPop = nil end end)
++        b:SetScript("OnEnter", function() bg:SetColorTexture(unpack(C.cardHi)) end)
++        b:SetScript("OnLeave", function() bg:SetColorTexture(unpack(C.card)) end)
++        b:SetScript("OnClick", function()
++            Sound(true)
++            local was = pop:IsShown()
++            ClosePop()
++            if not was then pop:Show(); openPop = pop end
++            pick(it[3])
++        end)
++        Tooltip(b, it[2], "Click to change the colour.")
++        table.insert(refreshers, function() local t = get(); dot:SetVertexColor(t[x .. "r"], t[x .. "g"], t[x .. "b"], 1) end)
++        b.pop = pop
++        row.buttons[i] = b
++    end
++    if enabledFn then table.insert(refreshers, function() row:SetAlpha(enabledFn() and 1 or 0.4) end) end
++    Add(p, row, ROW, showIf)
++    return row
++end
++
+@@ -629,2 +677,3 @@
+--- editing: true on the editor page (parts dim, light up and can be clicked), false on Looks
+-local function BuildStage(page, editing)
++-- editing: true on the editor page (parts dim, light up and can be clicked), false on Looks.
++-- react (the Reactions page): called every frame, returns the reaction to draw and its caption
++local function BuildStage(page, editing, react)
+@@ -691,0 +741,2 @@
++    local pings = react and ns.BuildPings(art)
++
+@@ -725 +776 @@
+-        if editing and sel == key then return GHOST end
++        if (editing and sel == key) or (react and key == "ring") then return GHOST end
+@@ -733,2 +784,3 @@
+-        local cr, cg, cb = ns.RingColor()
+-        local size = r.size * sc * TexScale(style) * (r.pulse and (1 + sin(GetTime() * r.pulseSpeed * pi * 2) * r.pulseDepth) or 1) * tighten
++        local cr, cg, cb = ns.Tint(false, ns.RingColor())
++        local rsize = ns.RingSize(D) * sc * (1 + (st.flare or 0) * 0.9)
++        local size = rsize * TexScale(style) * (r.pulse and (1 + sin(GetTime() * r.pulseSpeed * pi * 2) * r.pulseDepth) or 1) * tighten
+@@ -738 +790 @@
+-        if style.fullColour then ringTex:SetVertexColor(1, 1, 1, a) else ringTex:SetVertexColor(cr, cg, cb, a) end
++        if style.fullColour then local fr, fg, fb = ns.Tint(false, 1, 1, 1); ringTex:SetVertexColor(fr, fg, fb, a) else ringTex:SetVertexColor(cr, cg, cb, a) end
+@@ -740 +792 @@
+-        local gs = r.size * sc / ns.RING_FRACTION
++        local gs = rsize / ns.RING_FRACTION
+@@ -743 +795 @@
+-        radii.ring = r.size * sc / 2
++        radii.ring = rsize / 2
+@@ -764,0 +817 @@
++                r, g, b = ns.Tint(true, r, g, b)
+@@ -1002 +1055 @@
+-        local key = editing and sel or nil
++        local key = editing and sel or react and "ring" or nil
+@@ -1015,0 +1069 @@
++        if react then lit.sword = nil end                              -- it's the ring that reacts
+@@ -1022,0 +1077 @@
++        if react then sc = min(2.4, 215 / (outer * (1 + D.hover.by / 100))) end        -- room to grow, and for the pings
+@@ -1029,0 +1085,7 @@
++        local rx, rcaption
++        if react then
++            rx, rcaption = react(now, elapsed)
++            st.flare = rx.shake
++            ns.SetHover(1 + rx.grow * D.hover.by / 100, rx.tint, rx.r, rx.g, rx.b, D.hover.trail)
++        end
++
+@@ -1042,0 +1105,13 @@
++        if react then
++            st.caption = D.enabled and rcaption or nil
++            if D.enabled then
++                local ox, oy = D.ring.offsetX * sc, -D.ring.offsetY * sc
++                local r, g, b = ns.Tint(false, ns.RingColor())
++                pings.Draw(rx, hub, "CENTER", 0, 0, ns.RingSize(D) * sc / 2, ns.OuterRadius(D) * sc, sc,
++                    LW / 2 + ox, LW / 2 - ox, LW / 2 - oy, LW / 2 + oy - 26, r, g, b, 1)       -- stopping short of the caption
++            else
++                pings.Hide()
++            end
++            ns.SetHover()
++        end
++
+@@ -1652 +1727,140 @@
+--- Page 3: behaviour
++-- Page 3: reactions. What Lumen does when you hover, hold a key or shake.
++-- The picture acts out one of them at a time: whichever's picked underneath,
++-- or whichever setting you last touched.
++------------------------------------------------------------------------
++local EFFECT = { ping = "Ping", light = "Light", lines = "Lines" }
++
++local function BuildReactions(page)
++    Bar(page, "Reactions")
++    local h, k = function() return db().hover end, function() return db().keys end
++    local chips, playing, playedAt = {}, "enemy", GetTime()
++    local rx, want = ns.NewReaction(), {}
++
++    local function Play(what)
++        playing, playedAt = what, GetTime()
++        for _, c in ipairs(chips) do c.Show_() end
++    end
++
++    -- half a second at rest, then the reaction, then rest again
++    local CAPTION = { enemy = "Enemy", neutral = "Neutral", friend = "Friendly", object = "Object",
++                      shift = "Shift", ctrl = "Ctrl", alt = "Alt", shake = "Shake to flare" }
++    local function React(now, elapsed)
++        local at = (now - playedAt) % CYCLE
++        local on = at > 0.5 and at < 3.4
++        local caption = CAPTION[playing]
++        local grow, kind = false, nil
++        for _, e in ipairs(ns.PING_EFFECTS) do want[e] = false end
++        rx.shake = 0
++        local effect = k()[playing]
++        if playing == "shake" then
++            if not db().general.shake then caption = caption .. "  \194\183  off" end
++            if at > 0.5 and at < 1.6 then rx.shake = sin((at - 0.5) / 1.1 * pi) end
++        elseif effect then                                 -- one of the keys
++            if effect == "none" then
++                caption = caption .. "  \194\183  off"
++            else
++                want[effect] = on
++                caption = caption .. "  \194\183  " .. (EFFECT[effect] or effect)
++                if not k().enabled then caption = caption .. "  \194\183  off" end
++            end
++        else
++            grow, kind = on and h().grow, on and h().colour and playing or nil
++            if not (h().grow or h().colour) then           -- all off: show what it would do
++                grow, kind = on, on and playing or nil
++                caption = caption .. "  \194\183  off"
++            end
++        end
++        if not effect and not PART.ring.get() then caption = "Your ring is switched off" end
++        ns.StepReaction(rx, h(), elapsed, grow, kind, want)
++        return rx, caption
++    end
++
++    local stage = BuildStage(page, false, React)
++    page.stage, page.Play = stage, Play
++
++    -- under the picture: what to act out
++    local function Label(y, text)
++        local fs = OneLine(Text(page, 11, C.dim, "LEFT"))
++        fs:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, y)
++        fs.lumenFitW = LW
++        fs:SetText(text)
++    end
++    page.chips = {}
++    local function Chip(what, label, x, y, w, tip)
++        local b = CreateFrame("Button", nil, page)
++        b:SetSize(w, 28)
++        b:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", x, y)
++        local bg = Fill(b, C.card); bg:SetAllPoints()
++        Border(b)
++        local fs = OneLine(Text(b, 12, C.text)); fs:SetPoint("CENTER"); fs.lumenFitW = w - 12
++        fs:SetText(label)
++        function b.Show_()
++            local on = playing == what
++            bg:SetColorTexture(unpack(on and C.cardHi or C.card))
++            if on then b:SetBorderColor(C.accent[1], C.accent[2], C.accent[3], 1) else b:SetBorderColor(unpack(C.line)) end
++        end
++        b:SetScript("OnEnter", function() bg:SetColorTexture(unpack(C.cardHi)) end)
++        b:SetScript("OnLeave", function() b.Show_() end)
++        b:SetScript("OnClick", function() Sound(true); Play(what) end)
++        Tooltip(b, label, tip)
++        chips[#chips + 1] = b
++        page.chips[what] = b
++    end
++    local SHOWS = "Shows it in the picture. Nothing changes on your cursor."
++    Label(-12, "Show me hovering over")
++    Chip("enemy", "Enemy", 0, -30, 147, SHOWS); Chip("neutral", "Neutral", 153, -30, 147, SHOWS)
++    Chip("friend", "Friendly", 0, -64, 147, SHOWS); Chip("object", "Object", 153, -64, 147, SHOWS)
++    Label(-106, "Show me holding")
++    for i, def in ipairs(ns.PING_KEYS) do Chip(def[1], def[2], (i - 1) * 102, -124, 96, SHOWS) end
++
++    -- the settings
++    local p = NewPanel(page, RX, -TOP, RW)
++    page.panel = p
++    local growOn, colourOn = function() return h().grow end, function() return h().colour end
++    local function Hover() if playing == "shake" or k()[playing] then Play("enemy") end end
++
++    Heading(p, "Hovering")
++    SwitchRow(p, "Grow over what you can click", growOn, function(v) h().grow = v; Hover() end,
++        "Your ring swells a little over people, creatures and things like herbs, chests and mailboxes. Your timers grow with it. Nameplates and unit frames count too.")
++    SliderRow(p, "Grow by", 10, 60, 5, function() return h().by end, function(v) h().by = v; Hover() end,
++        function(v) return v .. "%" end, nil, growOn)
++    SwitchRow(p, "Colour by who it is", colourOn, function(v) h().colour = v; Hover() end,
++        "Your ring takes on a colour for enemies, neutral creatures and friends. Everything else about it stays as it is.")
++    ColourDots(p, h, { { "e_", "Enemy", "enemy" }, { "n_", "Neutral", "neutral" }, { "f_", "Friendly", "friend" } }, Play, colourOn)
++    SwitchRow(p, "Colour the trail too", function() return h().trail end, function(v) h().trail = v; Hover() end,
++        "Off, only the ring changes colour.", colourOn)
++    SwitchRow(p, "Also over buttons and bags", function() return h().ui end, function(v) h().ui = v end,
++        "Grows over the game's own buttons as well. Off, your ring stays calm as you cross your action bars.", growOn)
++    NoteRow(p, "The game is hiding who's who in combat, so the colours only show outside it.", 34,
++        function() return h().colour and ns.hoverSeen.combat.locked > 0 and ns.hoverSeen.combat.ok == 0 end)
++
++    Heading(p, "Holding a key")
++    local keysOn = function() return k().enabled end
++    SwitchRow(p, "Show my cursor", keysOn, function(v)
++            k().enabled = v
++            if not k()[playing] then Play("shift") end
++        end, "Hold a key and Lumen shows you where your cursor is, for as long as you hold it. It works after Lumen has faded out, too.")
++    local opts = {
++        { "none", "Off" },
++        { "ping", "Ping", tip = "Rings close in on your cursor." },
++        { "light", "Light", tip = "A soft glow around your cursor. It brightens and never darkens the game." },
++        { "lines", "Lines", tip = "Lines across the whole screen that meet at your cursor." },
++    }
++    for _, def in ipairs(ns.PING_KEYS) do
++        local key = def[1]
++        ChoiceRow(p, def[2], opts, function() return k()[key] end, function(v) k()[key] = v; Play(key) end, nil, keysOn)
++    end
++    SliderRow(p, "Hold for", 0, 1, 0.05, function() return k().hold end, function(v) k().hold = v end,
++        function(v) return string.format("%.2fs", v) end, "How long you hold the key before anything shows, so your keybinds don't set it off.", keysOn)
++
++    Heading(p, "Shaking")
++    SwitchRow(p, "Shake to flare", function() return db().general.shake end, function(v) db().general.shake = v; Play("shake") end,
++        "Wiggle the mouse quickly and the ring swells up so you can spot it instantly.")
++    NoteRow(p, "Sonar and fireworks go off on a shake as well, when they're switched on.", 34)
++
++    for _, c in ipairs(chips) do c.Show_() end
++    page.Restart = function() playedAt = GetTime() end
++end
++
++------------------------------------------------------------------------
++-- Page 4: behaviour
+@@ -1704,5 +1917,0 @@
+-    Heading(L, "Find my cursor")
+-    SwitchRow(L, "Shake to flare", function() return g().shake end, function(v) g().shake = v end,
+-        "Wiggle the mouse quickly and the ring swells up so you can spot it instantly.")
+-    NoteRow(L, "Lost it in a big fight? Give the mouse a quick shake and your ring flares out, then settles back. Sonar reacts to a shake too.", 60)
+-
+@@ -1736 +1945 @@
+-        .. "|cffffffff/lumen gcd|r, |cffffffffswing|r or |cffffffffpower|r  edit that part\n|cffffffff/lumen share|r, |cffffffff/lumen import|r  look codes\n"
++        .. "|cffffffff/lumen gcd|r, |cffffffffswing|r or |cffffffffpower|r  edit that part\n|cffffffff/lumen reactions|r  hovering and key pings\n|cffffffff/lumen share|r, |cffffffff/lumen import|r  look codes\n"
+@@ -1738 +1947 @@
+-        .. "|cffffffff/lumen report|r  copy a report for bug reports\n|cffffffff/lumen cursortest|r  sword cursor (test)", 170)
++        .. "|cffffffff/lumen report|r  copy a report for bug reports\n|cffffffff/lumen cursortest|r  sword cursor (test)", 186)
+@@ -1888,0 +2098 @@
++    { "Reactions", BuildReactions, "Reactions" },
+@@ -1890,0 +2101 @@
++if not ns.BuildPings then table.remove(PAGES, 3) end      -- updated without restarting: the game hasn't seen Reactions.lua yet
+@@ -1898,0 +2110 @@
++    if page.Restart then page.Restart() end
+diff --git a/Lumen/GCD.lua b/Lumen/GCD.lua
+--- a/Lumen/GCD.lua
++++ b/Lumen/GCD.lua
+@@ -163,2 +163,2 @@
+-    local r, g = db.ring, db.gcd
+-    local style = ns.RING_STYLES[r.style] or ns.RING_STYLES[1]
++    local size, g = ns.RingSize(db), db.gcd
++    local style = ns.RING_STYLES[db.ring.style] or ns.RING_STYLES[1]
+@@ -166 +166 @@
+-        return r.size * (style.kind == "runes" and 0.5 or 0.66)
++        return size * (style.kind == "runes" and 0.5 or 0.66)
+@@ -168 +168 @@
+-    return r.size * (style.kind == "runes" and 1.12 or 1.28) + 6
++    return size * (style.kind == "runes" and 1.12 or 1.28) + 6
+diff --git a/Lumen/Lumen.toc b/Lumen/Lumen.toc
+--- a/Lumen/Lumen.toc
++++ b/Lumen/Lumen.toc
+@@ -5 +5 @@
+-## Version: 1.20.5
++## Version: 1.21.0
+@@ -17,0 +18 @@
++Reactions.lua
+diff --git a/Lumen/Power.lua b/Lumen/Power.lua
+--- a/Lumen/Power.lua
++++ b/Lumen/Power.lua
+@@ -89 +89 @@
+-        d = db.ring.size * (style.kind == "runes" and 1.12 or 1.28) - 4
++        d = ns.RingSize(db) * (style.kind == "runes" and 1.12 or 1.28) - 4
+diff --git a/Lumen/Reactions.lua b/Lumen/Reactions.lua
+new file mode 100644
+--- /dev/null
++++ b/Lumen/Reactions.lua
+@@ -0,0 +1,275 @@
++-- Lumen - Reactions.lua
++-- Things Lumen does in response to you.
++--   Hovering: the ring grows over things you can click, and takes on a colour
++--   for enemies, neutral creatures and friends.
++--   Key pings: hold Shift, Ctrl or Alt and Lumen shows you where your cursor is.
++-- The settings page draws its picture with the same code (StepReaction and
++-- BuildPings), so what you see there is what you get.
++local ADDON, ns = ...
++local MEDIA = ns.MEDIA
++local host = ns.host
++local min, max, sin, exp, pi, pcall, type = math.min, math.max, math.sin, math.exp, math.pi, pcall, type
++
++------------------------------------------------------------------------
++-- What's under the cursor. The game can lock what it says about a unit
++-- (Forever does this in combat for some things), and a locked value can't be
++-- tested or compared, so every answer is tried first. nil means "can't tell".
++------------------------------------------------------------------------
++local function Locked(v) return issecretvalue ~= nil and issecretvalue(v) and true or false end
++local function Test(v) if v then return true end return false end
++local function AddZero(v) return v + 0 end
++
++local function Truth(f, ...)
++    if type(f) ~= "function" then return nil end
++    local ok, v = pcall(f, ...)
++    if not ok or Locked(v) then return nil end
++    ok, v = pcall(Test, v)
++    if ok then return v end
++end
++
++-- "enemy", "neutral", "friend", or nil when the game won't say
++local function Standing()
++    if type(UnitReaction) == "function" then
++        local ok, n = pcall(UnitReaction, "mouseover", "player")
++        if ok and not Locked(n) then ok, n = pcall(AddZero, n) else ok = false end
++        if ok then return n <= 3 and "enemy" or n == 4 and "neutral" or "friend" end
++    end
++    local enemy = Truth(UnitIsEnemy, "player", "mouseover")
++    if enemy then return "enemy" end
++    local friend = Truth(UnitIsFriend, "player", "mouseover")
++    if friend then return "friend" end
++    if enemy == false and friend == false then return "neutral" end
++end
++
++local function ButtonUnderMouse()
++    local f
++    if GetMouseFoci then f = GetMouseFoci()[1] elseif GetMouseFocus then f = GetMouseFocus() end
++    if not f or f == WorldFrame or (f.IsForbidden and f:IsForbidden()) then return false end
++    return f:IsObjectType("Button") and f:IsEnabled() and true or false
++end
++
++-- what the game says about people's standing, for /lumen report and the settings page
++local seen = { calm = { ok = 0, locked = 0 }, combat = { ok = 0, locked = 0 } }
++ns.hoverSeen = seen
++
++-- Returns "enemy", "neutral", "friend", "object" (clickable, but nobody's
++-- side), "ui", or nil for nothing. Nameplates and unit frames count as the
++-- unit they show.
++local tipFromUnit, lastKind = false, nil
++local function Hovered(h)
++    if Truth(UnitExists, "mouseover") then
++        tipFromUnit = true
++        -- a corpse is something to loot, not an enemy
++        if Truth(UnitIsDead, "mouseover") and not Truth(UnitIsPlayer, "mouseover") then return "object" end
++        local kind = Standing()
++        if h.colour and (kind or "locked") ~= lastKind then
++            local s = InCombatLockdown() and seen.combat or seen.calm
++            if kind then s.ok = s.ok + 1 else s.locked = s.locked + 1 end
++        end
++        lastKind = kind or "locked"
++        return kind or "object"
++    end
++    lastKind = nil
++    -- herbs, chests, mailboxes: the world tooltip is up and it isn't a unit's.
++    -- A unit's tooltip lingers as it fades, so it doesn't count until it's gone.
++    if GameTooltip and Truth(GameTooltip.IsShown, GameTooltip) then
++        if tipFromUnit then
++            local ok, name = pcall(GameTooltip.GetUnit, GameTooltip)
++            if ok and not Locked(name) and name == nil then tipFromUnit = false end
++        end
++        if not tipFromUnit then
++            local ok, owner = pcall(GameTooltip.GetOwner, GameTooltip)
++            if ok and owner == UIParent and ns.OverWorld() then return "object" end
++        end
++    else
++        tipFromUnit = false
++    end
++    if h.ui then
++        local ok, over = pcall(ButtonUnderMouse)
++        if ok and over then return "ui" end
++    end
++end
++ns.Hovered = function() return Hovered(ns.db.hover) end
++
++------------------------------------------------------------------------
++-- Holding a key
++------------------------------------------------------------------------
++ns.PING_KEYS = { { "shift", "Shift" }, { "ctrl", "Ctrl" }, { "alt", "Alt" } }
++ns.PING_EFFECTS = { "ping", "light", "lines" }
++local HELD = { shift = "IsShiftKeyDown", ctrl = "IsControlKeyDown", alt = "IsAltKeyDown" }
++
++local held = { shift = 0, ctrl = 0, alt = 0 }
++local effects = {}                       -- the effects being asked for right now
++
++local function Typing()                  -- capital letters in chat aren't a ping
++    if not GetCurrentKeyBoardFocus then return false end
++    local ok, f = pcall(GetCurrentKeyBoardFocus)
++    return ok and f ~= nil
++end
++
++-- Called first thing each frame. True while a held key is showing something,
++-- so it can wake Lumen up after fading out when idle.
++function ns.KeysTick(elapsed)
++    local k = ns.db.keys
++    local any = false
++    for _, e in ipairs(ns.PING_EFFECTS) do effects[e] = false end
++    local typing
++    for key, fn in pairs(HELD) do
++        if k.enabled and k[key] ~= "none" and Truth(_G[fn]) then
++            if typing == nil then typing = Typing() end
++            held[key] = typing and 0 or held[key] + elapsed
++            if held[key] > 0 and held[key] >= k.hold and effects[k[key]] ~= nil then effects[k[key]] = true; any = true end
++        else
++            held[key] = 0
++        end
++    end
++    return any
++end
++
++------------------------------------------------------------------------
++-- Easing in and out. s is a reaction in progress: how far the ring has grown
++-- and coloured (0 to 1), and how strongly each ping shows.
++------------------------------------------------------------------------
++function ns.NewReaction() return { grow = 0, tint = 0, r = 1, g = 1, b = 1, ping = 0, light = 0, lines = 0, at = 0 } end
++
++local PREFIX = { enemy = "e_", neutral = "n_", friend = "f_" }
++function ns.HoverColour(h, kind)
++    local x = PREFIX[kind]
++    if x then return h[x .. "r"], h[x .. "g"], h[x .. "b"] end
++end
++
++-- grow: true to grow; kind: whose colour to take, or nil; want: { ping =, light =, lines = }
++function ns.StepReaction(s, h, elapsed, grow, kind, want)
++    local e = 1 - exp(-elapsed * 16)
++    s.grow = s.grow + ((grow and 1 or 0) - s.grow) * e
++    if s.grow < 0.003 then s.grow = 0 end
++    local r, g, b = ns.HoverColour(h, kind)
++    if r then
++        if s.tint < 0.02 then s.r, s.g, s.b = r, g, b             -- nothing showing yet: start from the right colour
++        else s.r, s.g, s.b = s.r + (r - s.r) * e, s.g + (g - s.g) * e, s.b + (b - s.b) * e end
++    end
++    s.tint = s.tint + ((r and 1 or 0) - s.tint) * e
++    if s.tint < 0.003 then s.tint = 0 end
++    for _, k in ipairs(ns.PING_EFFECTS) do
++        local on = want and want[k]
++        s[k] = s[k] + ((on and 1 or 0) - s[k]) * (1 - exp(-elapsed * (on and 18 or 9)))
++        if s[k] < 0.01 then s[k] = 0 end
++    end
++    s.at = s.ping > 0 and s.at + elapsed or 0
++end
++
++------------------------------------------------------------------------
++-- Drawing the pings
++------------------------------------------------------------------------
++local WHITE = "Interface\\Buttons\\WHITE8X8"
++
++function ns.BuildPings(parent)
++    local function New(layer, sub, path, add)
++        local t = parent:CreateTexture(nil, layer, nil, sub)
++        t:SetTexture(path)
++        if add then t:SetBlendMode("ADD") end
++        t:Hide()
++        return t
++    end
++    local glow = New("BACKGROUND", -4, MEDIA .. "p_glow", true)
++    local core = New("BACKGROUND", -3, MEDIA .. "p_glow", true)
++    local rings = { New("ARTWORK", -1, MEDIA .. "ring_classic"), New("ARTWORK", -1, MEDIA .. "ring_classic") }
++    local lines = {}
++    for i = 1, 4 do                                       -- left, right, up, down
++        lines[i] = { glow = New("BORDER", -2, MEDIA .. "fx_beam", true), core = New("BORDER", -1, WHITE) }
++        if i > 2 then lines[i].glow:SetTexCoord(0, 0, 1, 0, 0, 1, 1, 1) end      -- the beam turned on its side
++    end
++    local P = {}
++    local shown = false
++
++    function P.Hide()
++        if not shown then return end
++        shown = false
++        glow:Hide(); core:Hide(); rings[1]:Hide(); rings[2]:Hide()
++        for _, l in ipairs(lines) do l.glow:Hide(); l.core:Hide() end
++    end
++
++    -- x, y: the ring's middle from `anchor`'s `point`. radius: the ring's.
++    -- outer: the outermost ring's. scale: how much bigger than life (the
++    -- settings picture). L, R, U, D: how far the lines run.
++    function P.Draw(s, anchor, point, x, y, radius, outer, scale, L, R, U, D, r, g, b, alpha)
++        if alpha <= 0.01 or (s.ping == 0 and s.light == 0 and s.lines == 0) then P.Hide() return end
++        shown = true
++        local function Put(t, w, h, px, py, a)
++            t:ClearAllPoints()
++            t:SetPoint("CENTER", anchor, point, px, py)
++            t:SetSize(w, h)
++            t:SetVertexColor(r, g, b, a * alpha)
++            t:Show()
++        end
++        -- light: a glow that only ever brightens what's under it
++        if s.light > 0 then
++            local d = max(outer * 5, 260 * scale)
++            Put(glow, d, d, x, y, 0.42 * s.light)
++            Put(core, d * 0.5, d * 0.5, x, y, 0.22 * s.light)
++        else
++            glow:Hide(); core:Hide()
++        end
++        -- ping: rings closing in on the cursor, one after another
++        local reach = max(radius * 4, 110 * scale)
++        for i, t in ipairs(rings) do
++            local at = s.at - (i - 1) * 0.45
++            if s.ping > 0 and at >= 0 then
++                local k = (at % 0.9) / 0.9
++                local d = 2 * (radius + (1 - k) * (1 - k) * reach) / ns.RING_FRACTION
++                Put(t, d, d, x, y, 0.95 * s.ping * sin(pi * min(1, k * 1.05)))
++            else
++                t:Hide()
++            end
++        end
++        -- lines: crosshairs from the rings to the edges
++        if s.lines > 0 then
++            local gap = outer + 7 * scale
++            for i, far in ipairs({ L, R, U, D }) do
++                local l, len = lines[i], far - gap
++                if len > 1 then
++                    local mid = gap + len / 2
++                    local px = x + (i == 1 and -mid or i == 2 and mid or 0)
++                    local py = y + (i == 3 and mid or i == 4 and -mid or 0)
++                    if i <= 2 then
++                        Put(l.glow, len, 11, px, py, 0.4 * s.lines); Put(l.core, len, 1.6, px, py, 0.9 * s.lines)
++                    else
++                        Put(l.glow, 11, len, px, py, 0.4 * s.lines); Put(l.core, 1.6, len, px, py, 0.9 * s.lines)
++                    end
++                else
++                    l.glow:Hide(); l.core:Hide()
++                end
++            end
++        else
++            for _, l in ipairs(lines) do l.glow:Hide(); l.core:Hide() end
++        end
++    end
++    return P
++end
++
++-- the outermost ring that's on, as a radius
++function ns.OuterRadius(D)
++    local r = ns.RingSize(D) / 2
++    if D.gcd.placement ~= "inside" and ns.GCDOrbitUsed(D) then r = max(r, ns.GCDDiameter(D) / 2) end
++    if D.swing.enabled then r = max(r, ns.SwingDiameter(D) / 2) end
++    if D.power.enabled then r = max(r, ns.PowerRadius(D) + 8) end
++    return r
++end
++
++------------------------------------------------------------------------
++-- On your cursor, once per frame, before anything else is drawn
++------------------------------------------------------------------------
++local live = ns.NewReaction()
++local pings = ns.BuildPings(host)
++ns.reaction = live
++
++function ns.UpdateReactions(self, x, y, elapsed, show, visAlpha)
++    local db = ns.db
++    local h = db.hover
++    local over = show and (h.grow or h.colour) and Hovered(h) or nil
++    ns.StepReaction(live, h, elapsed, over and h.grow, h.colour and over or nil, show and effects or nil)
++    ns.SetHover(1 + live.grow * h.by / 100, live.tint, live.r, live.g, live.b, h.trail)
++    local r, g, b = ns.Tint(false, ns.RingColor())
++    pings.Draw(live, self, "BOTTOMLEFT", x, y, ns.RingSize(db) / 2, ns.OuterRadius(db), 1,
++        x, self:GetWidth() - x, self:GetHeight() - y, y, r, g, b, visAlpha)
++end
+diff --git a/Lumen/Report.lua b/Lumen/Report.lua
+--- a/Lumen/Report.lua
++++ b/Lumen/Report.lua
+@@ -192,0 +193,11 @@
++    -- hovering: whether the game says who's an enemy or a friend, seen since logging in
++    if ns.hoverSeen and ns.db and ns.db.hover then
++        local function state(s)
++            if s.ok == 0 and s.locked == 0 then return "not seen yet" end
++            return s.locked == 0 and "readable" or s.ok == 0 and "locked" or "sometimes locked"
++        end
++        local h, k = ns.db.hover, ns.db.keys
++        add(("Hovering: grow %s, colour %s; who's who %s out of combat, %s in combat; key pings %s"):format(h.grow and "on" or "off",
++            h.colour and "on" or "off", state(ns.hoverSeen.calm), state(ns.hoverSeen.combat), k.enabled and "on" or "off"))
++    end
++
+diff --git a/Lumen/Swing.lua b/Lumen/Swing.lua
+--- a/Lumen/Swing.lua
++++ b/Lumen/Swing.lua
+@@ -459,2 +459,2 @@
+-    local r = db.ring
+-    local style = ns.RING_STYLES[r.style] or ns.RING_STYLES[1]
++    local size = ns.RingSize(db)
++    local style = ns.RING_STYLES[db.ring.style] or ns.RING_STYLES[1]
+@@ -464 +464 @@
+-        return r.size * (k + 0.3) + 14
++        return size * (k + 0.3) + 14
+@@ -466 +466 @@
+-    return r.size * k + 6
++    return size * k + 6
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -16,0 +17 @@
++- **Reactions:** grows and changes colour over enemies and friends, shows itself when you hold a key, flares when you shake the mouse
+@@ -42,0 +44 @@
++| `/lumen reactions` | hovering, key pings and shaking |
+@@ -61,0 +64 @@
++| `Reactions.lua` | hovering and key pings |
+diff --git a/test/check_lang.lua b/test/check_lang.lua
+--- a/test/check_lang.lua
++++ b/test/check_lang.lua
+@@ -14 +14 @@
+-for _, name in ipairs({ "Overview", "Looks", "Ring", "Trail", "GCD", "Swing", "Power", "Extras", "Sword", "Behaviour" }) do NS.OpenTab(name); Tick(2) end
++for _, name in ipairs({ "Overview", "Looks", "Ring", "Trail", "GCD", "Swing", "Power", "Extras", "Sword", "Reactions", "Behaviour" }) do NS.OpenTab(name); Tick(2) end
+diff --git a/test/editor.py b/test/editor.py
+--- a/test/editor.py
++++ b/test/editor.py
+@@ -56 +56 @@
+-for _,n in ipairs{"Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Behaviour"} do NS.OpenTab(n); Tick(3) end
++for _,n in ipairs{"Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Reactions","Behaviour"} do NS.OpenTab(n); Tick(3) end
+@@ -90,2 +90,2 @@
+-for _,n in ipairs{"Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Behaviour"} do NS.OpenTab(n); Tick(5) end
+-assert(#panels==3 and NS.SettingsMode()=="Interface Options (older panel)")
++for _,n in ipairs{"Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Reactions","Behaviour"} do NS.OpenTab(n); Tick(5) end
++assert(#panels==4 and NS.SettingsMode()=="Interface Options (older panel)")
+diff --git a/test/mock.lua b/test/mock.lua
+--- a/test/mock.lua
++++ b/test/mock.lua
+@@ -184 +184 @@
+-local FILES = { "Settings.lua", "Locale.lua", "Locale_deDE.lua", "Locale_esES.lua", "Locale_frFR.lua", "Core.lua", "GCD.lua", "Cast.lua", "GCDTest.lua", "PowerTest.lua", "Swing.lua", "Power.lua",
++local FILES = { "Settings.lua", "Locale.lua", "Locale_deDE.lua", "Locale_esES.lua", "Locale_frFR.lua", "Core.lua", "Reactions.lua", "GCD.lua", "Cast.lua", "GCDTest.lua", "PowerTest.lua", "Swing.lua", "Power.lua",
+diff --git a/test/render.lua b/test/render.lua
+--- a/test/render.lua
++++ b/test/render.lua
+@@ -18 +18 @@
+-M.SetTexCoord = function(s, a, b, c, d) s._tc = { a, b, c, d } end
++M.SetTexCoord = function(s, a, b, c, d, e) if e then s._tc = nil; s._turn = true else s._tc = { a, b, c, d }; s._turn = nil end end
+@@ -84 +84 @@
+-                tex = rawget(o, "_tex"), ct = rawget(o, "_ct"), vc = rawget(o, "_vc"), tc = rawget(o, "_tc"), rot = rawget(o, "_rot"), add = rawget(o, "_blend") == "ADD",
++                tex = rawget(o, "_tex"), ct = rawget(o, "_ct"), vc = rawget(o, "_vc"), tc = rawget(o, "_tc"), rot = rawget(o, "_rot"), turn = rawget(o, "_turn"), add = rawget(o, "_blend") == "ADD",
+diff --git a/test/render.py b/test/render.py
+--- a/test/render.py
++++ b/test/render.py
+@@ -65,0 +66 @@
++            if t.turn: src=src.transpose(Image.TRANSPOSE)
+@@ -88 +89 @@
+-    for tab in ("Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Behaviour"):
++    for tab in ("Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Reactions","Behaviour"):
+diff --git a/test/test_reactions.lua b/test/test_reactions.lua
+new file mode 100644
+--- /dev/null
++++ b/test/test_reactions.lua
+@@ -0,0 +1,129 @@
++-- hovering, key pings and the Reactions page
++dofile("test/mock.lua")
++-- the unit under the mouse, and a value the game won't let addons look at
++MOUSE = nil
++local LOCKED = setmetatable({}, { __add = function() error("locked") end, __lt = function() error("locked") end, __le = function() error("locked") end })
++function issecretvalue(v) return v == LOCKED end
++function UnitExists(u) return u == "mouseover" and MOUSE ~= nil end
++function UnitReaction(a, b) assert(a == "mouseover" and b == "player"); return MOUSE.reaction end
++function UnitIsDead() return MOUSE.dead or false end
++function UnitIsPlayer() return MOUSE.player or false end
++function UnitIsEnemy(a, b) return MOUSE.enemy end
++function UnitIsFriend(a, b) return MOUSE.friend end
++SHIFT, CTRL, ALT, CHAT_BOX = false, false, false, nil
++function IsShiftKeyDown() return SHIFT end
++function IsControlKeyDown() return CTRL end
++function IsAltKeyDown() return ALT end
++function GetCurrentKeyBoardFocus() return CHAT_BOX end
++GameTooltip._shown = false
++GameTooltip.GetOwner = function(s) return s.owner end
++GameTooltip.GetUnit = function(s) return s.unit end
++MockMethods.IsObjectType = function(s, k) return s._kind == k end
++MockMethods.IsEnabled = function(s) return not rawget(s, "_disabled") end
++MockMethods.IsForbidden = function() return false end
++
++LoadLumen(); Fire("ADDON_LOADED", "Lumen"); Fire("PLAYER_LOGIN"); RunTimers(); RunTimers()
++local H, K, R = NS.db.hover, NS.db.keys, NS.reaction
++local function Tex(name, blend) for _, o in ipairs(ALL) do if o._kind == "Texture" and rawget(o, "_parent") == LumenHost and o._tex and o._tex:find(name, 1, true) and (not blend or o._blend == blend) then return o end end end
++local function Shown(name) for _, o in ipairs(ALL) do if o._kind == "Texture" and rawget(o, "_parent") == LumenHost and o._shown and o._tex and o._tex:find(name, 1, true) and (o._vc and o._vc[4] or 0) > 0.02 then return true end end return false end
++local ring = Tex("ring_soft")                      -- the default style: drawn first, before sonar's
++NS.db.ring.pulse, NS.db.ring.halo = false, false
++Tick(5); local size = ring._w
++local function Near(a, b, e) return math.abs(a - b) < (e or 0.02) end
++local function Colour(r, g, b) return Near(ring._vc[1], r) and Near(ring._vc[2], g) and Near(ring._vc[3], b) end
++
++-- 1. everything is off to begin with: nothing reacts
++assert(not H.grow and not H.colour and not K.enabled, "off by default")
++MOUSE = { reaction = 2 }; SHIFT = true; Tick(60)
++assert(ring._w == size and Colour(0.55, 0.78, 1), "off means off"); assert(not Shown("WHITE8X8") and R.ping == 0)
++SHIFT = false
++
++-- 2. growing and colours
++H.grow, H.colour = true, true
++Tick(60); assert(Near(ring._w / size, 1.25), "grows by 25%: " .. ring._w / size); assert(Colour(H.e_r, H.e_g, H.e_b), "enemy")
++MOUSE = { reaction = 4 }; Tick(60); assert(Colour(H.n_r, H.n_g, H.n_b), "neutral")
++MOUSE = { reaction = 5 }; Tick(60); assert(Colour(H.f_r, H.f_g, H.f_b), "friendly")
++H.by = 60; Tick(60); assert(Near(ring._w / size, 1.6)); H.by = 25
++MOUSE = nil; Tick(90); assert(ring._w == size and Colour(0.55, 0.78, 1), "back to normal, exactly")
++-- a corpse grows it but isn't an enemy; a dead player still is who they are
++MOUSE = { reaction = 2, dead = true }; Tick(60); assert(Near(ring._w / size, 1.25) and Colour(0.55, 0.78, 1), "corpse")
++MOUSE = { reaction = 5, dead = true, player = true }; Tick(60); assert(Colour(H.f_r, H.f_g, H.f_b), "dead friend")
++-- one without the other
++H.grow = false; Tick(90); assert(ring._w == size and Colour(H.f_r, H.f_g, H.f_b)); H.grow, H.colour = true, false; Tick(90); assert(Near(ring._w / size, 1.25) and Colour(0.55, 0.78, 1)); H.colour = true
++
++-- 3. the timers grow with the ring, and only while drawing on your cursor
++NS.db.gcd.enabled, NS.db.swing.enabled, NS.db.power.enabled = true, true, true
++MOUSE = nil; Tick(90); local g, s, p = NS.GCDDiameter(NS.db), NS.SwingDiameter(NS.db), NS.PowerRadius(NS.db)
++MOUSE = { reaction = 2 }; Tick(60)
++assert(NS.GCDDiameter(NS.db) == g and NS.SwingDiameter(NS.db) == s and NS.PowerRadius(NS.db) == p, "nothing left behind for the settings to see")
++local cr = { NS.RingColor() }; assert(cr[1] == 0.55, "the ring's own colour never changes")
++NS.db.gcd.enabled, NS.db.swing.enabled, NS.db.power.enabled = false, false, false
++
++-- 4. the trail
++local function TrailVC() for _, o in ipairs(ALL) do if o._layer == "BACKGROUND" and o._shown and rawget(o, "_parent") == LumenHost and o._tex and o._tex:find("p_spark") then return o._vc end end end
++Tick(10, 6, 0); assert(Near(TrailVC()[1], H.e_r), "trail takes the colour")
++H.trail = false; Tick(10, 6, 0); assert(Near(TrailVC()[1], 0.55), "or keeps its own"); H.trail = true
++
++-- 5. when the game locks who's who: no errors, still grows, no colour, and it's noted
++MOUSE = { reaction = LOCKED, enemy = LOCKED, friend = LOCKED, dead = LOCKED }; IN_COMBAT = true; Tick(60)
++assert(Near(ring._w / size, 1.25) and Colour(0.55, 0.78, 1), "locked: grows, no colour"); assert(NS.hoverSeen.combat.locked == 1, "noted once, not every frame")
++assert(NS.BuildReport():find("who's who readable out of combat, locked in combat"), NS.BuildReport():match("Hovering[^\n]*"))
++MOUSE = { reaction = LOCKED, enemy = false, friend = true }; Tick(60); assert(Colour(H.f_r, H.f_g, H.f_b), "falls back to the yes/no answers")
++MOUSE = { reaction = LOCKED, enemy = false, friend = false }; Tick(60); assert(Colour(H.n_r, H.n_g, H.n_b))
++local real = UnitExists; UnitExists = function() return LOCKED end; Tick(60); UnitExists = function() error("no") end; Tick(5); UnitExists = real
++IN_COMBAT = false; MOUSE = nil; Tick(90)
++
++-- 6. herbs and chests, but not a unit's tooltip as it fades away
++GameTooltip._shown, GameTooltip.owner = true, UIParent; Tick(60); assert(Near(ring._w / size, 1.25) and Colour(0.55, 0.78, 1), "object")
++GameTooltip._shown = false; Tick(90); assert(ring._w == size)
++MOUSE = { reaction = 2 }; GameTooltip._shown, GameTooltip.unit = true, "Wolf"; Tick(30); MOUSE = nil; Tick(90); assert(ring._w == size, "a fading tooltip isn't an object")
++GameTooltip.unit = nil; Tick(60); assert(Near(ring._w / size, 1.25), "straight from a unit to a herb"); GameTooltip._shown = false
++GameTooltip._shown, GameTooltip.owner = true, CreateFrame("Button"); Tick(90); assert(ring._w == size, "an item's tooltip isn't an object"); GameTooltip._shown = false
++
++-- 7. buttons only when asked
++FOCUS = CreateFrame("Button", nil, UIParent); Tick(60); assert(ring._w == size); H.ui = true; Tick(60); assert(Near(ring._w / size, 1.25))
++FOCUS._disabled = true; Tick(90); assert(ring._w == size); FOCUS = CreateFrame("Frame"); Tick(5); FOCUS = "world"; H.ui = false
++
++-- 8. key pings: only after a hold, never while typing, and they stop when you let go
++K.enabled, K.ctrl, K.alt = true, "light", "lines"
++SHIFT = true; Tick(12); assert(R.ping == 0, "a quick tap does nothing"); Tick(12); assert(R.ping > 0.5 and Shown("ring_classic"), "ping")
++SHIFT = false; Tick(60); assert(R.ping == 0 and not Shown("ring_classic"), "gone")
++CTRL = true; Tick(40); assert(R.light > 0.9 and Shown("p_glow")); CTRL = false
++ALT = true; Tick(40); assert(R.lines > 0.9 and Shown("WHITE8X8") and Shown("fx_beam")); ALT = false; Tick(60); assert(not Shown("WHITE8X8"))
++CHAT_BOX = {}; SHIFT = true; Tick(90); assert(R.ping == 0, "typing capitals"); CHAT_BOX = nil; Tick(5); assert(R.ping == 0); SHIFT = false; Tick(5)
++K.shift = "none"; SHIFT = true; Tick(60); assert(R.ping == 0); K.shift = "somethingelse"; Tick(60); SHIFT = false; K.shift = "ping"; Tick(2)
++K.hold = 0; SHIFT = true; Tick(4); assert(R.ping > 0.3); SHIFT = false; K.hold = 0.25; Tick(60)
++-- two at once
++SHIFT, ALT = true, true; Tick(40); assert(R.ping > 0.9 and R.lines > 0.9); SHIFT, ALT = false, false; Tick(60)
++-- it wakes Lumen up after fading out when idle, but respects being switched off or hidden
++NS.db.general.fadeIdle, NS.db.general.idleDelay = true, 1; Tick(300); assert(ring._vc[4] < 0.03, "faded"); ALT = true; Tick(90); assert(Shown("WHITE8X8") and ring._vc[4] > 0.5, "woken"); ALT = false; NS.db.general.fadeIdle = false; Tick(90)
++NS.db.general.combatOnly = true; Tick(200); ALT = true; Tick(60); assert(not Shown("WHITE8X8"), "only in combat"); NS.db.general.combatOnly = false; Tick(90); assert(Shown("WHITE8X8"))
++NS.db.enabled = false; Tick(200); assert(not Shown("WHITE8X8"), "switched off"); NS.db.enabled = true; ALT = false; Tick(90)
++-- with the ring off, or the sword out, a ping still finds your cursor
++NS.db.ring.enabled = false; ALT = true; Tick(60); assert(Shown("WHITE8X8")); NS.db.ring.enabled = true; NS.SetSword(true); Tick(10); assert(Shown("WHITE8X8")); NS.SetSword(false); ALT = false; Tick(60)
++
++-- 9. every ring and trail style can take a colour
++MOUSE = { reaction = 2 }
++for i = 1, #NS.RING_STYLES do NS.db.ring.style = i; NS.db.trail.style = (i - 1) % #NS.TRAIL_STYLES + 1; NS.ApplySettings(); Tick(20, 4, 2) end
++MOUSE = nil; NS.db.ring.style, NS.db.trail.style = 4, 2; NS.ApplySettings(); Tick(60)
++
++-- 10. a look never touches how Lumen behaves, a reset does, and undo brings it back
++local code = NS.EncodeLook("x"); H.by = 40; K.alt = "ping"; assert(NS.EncodeLook("x") == code, "not in share codes")
++NS.ApplyPreset(5); NS.Surprise(); assert(NS.db.hover.by == 40 and NS.db.hover.grow and NS.db.keys.alt == "ping", "looks leave it alone")
++assert(NS.ExportSettings():find("hover = {.-by = 40") and NS.ExportSettings():find('alt = "ping"'), "in the backup")
++NS.ResetAll(); assert(NS.db.hover.by == 25 and not NS.db.hover.grow and NS.db.keys.alt == "none"); NS.Undo(); assert(NS.db.hover.by == 40 and NS.db.keys.alt == "ping")
++NS.ResetAll(); H, K = NS.db.hover, NS.db.keys
++
++-- 11. the page
++SlashCmdList.LUMEN("reactions")
++local page; for _, c in pairs(SETTINGS.cats) do if c.name == "Reactions" then page = c.frame.page end end
++assert(page and page:IsVisible(), "/lumen reactions opens it")
++local before = NS.ExportSettings()
++for _, w in ipairs({ "enemy", "neutral", "friend", "object", "shift", "ctrl", "alt" }) do page.chips[w]._scripts.OnClick(page.chips[w]); Tick(330) end
++assert(NS.ExportSettings() == before, "the preview buttons change nothing")
++local ringColour = { NS.RingColor() }; assert(ringColour[1] == 0.55 and NS.RingSize(NS.db) == 46, "the picture leaves nothing behind")
++page.chips.enemy._scripts.OnClick(page.chips.enemy); Tick(90); assert(page.stage.caption == "Enemy  \194\183  off"); H.colour = true; Tick(1); assert(page.stage.caption == "Enemy")
++page.chips.shift._scripts.OnClick(page.chips.shift); Tick(1); assert(page.stage.caption == "Shift  \194\183  Ping  \194\183  off", page.stage.caption); K.enabled = true; Tick(1); assert(page.stage.caption == "Shift  \194\183  Ping")
++page.chips.ctrl._scripts.OnClick(page.chips.ctrl); Tick(1); assert(page.stage.caption == "Ctrl  \194\183  off")
++NS.SetSword(true); page.chips.enemy._scripts.OnClick(page.chips.enemy); Tick(30); assert(page.stage.caption == "Your ring is switched off"); NS.SetSword(false)
++print("REACTIONS OK")
+diff --git a/test/test_smoke.lua b/test/test_smoke.lua
+--- a/test/test_smoke.lua
++++ b/test/test_smoke.lua
+@@ -8 +8 @@
+-for _, name in ipairs({ "Overview", "Looks", "Ring", "Trail", "GCD", "Swing", "Power", "Extras", "Sword", "Behaviour" }) do
++for _, name in ipairs({ "Overview", "Looks", "Ring", "Trail", "GCD", "Swing", "Power", "Extras", "Sword", "Reactions", "Behaviour" }) do
+diff --git a/tools/locales/gen_locales.py b/tools/locales/gen_locales.py
+--- a/tools/locales/gen_locales.py
++++ b/tools/locales/gen_locales.py
+@@ -1 +1 @@
+-"""Writes Lumen/Locale_*.lua from the tables in tr1.py to tr6.py.
++"""Writes Lumen/Locale_*.lua from the tables in tr1.py to tr7.py.
+@@ -17,0 +18 @@
++from tr7 import TR7
+@@ -31,0 +33 @@
++    'Find my cursor',
+@@ -38,0 +41 @@
++    'Lost it in a big fight? Give the mouse a quick shake and your ring flares out, then settles back. Sonar reacts to a shake too.',
+@@ -70 +73 @@
+-ALL = [r for r in TR + TR2 + TR3 + TR4 + TR5 + TR6 + EXTRA if r[0] not in DROP]
++ALL = [r for r in TR + TR2 + TR3 + TR4 + TR5 + TR6 + TR7 + EXTRA if r[0] not in DROP]
+diff --git a/tools/locales/tr7.py b/tools/locales/tr7.py
+new file mode 100644
+--- /dev/null
++++ b/tools/locales/tr7.py
+@@ -0,0 +1,85 @@
++# 1.21: the Reactions page
++from tr5 import TR5
++from tr6 import TR6
++TR7 = [
++("Reactions", "Reaktionen", "Reacciones", "Réactions"),
++("Show me hovering over", "Zeig mir: Maus über", "Ver al pasar sobre", "Aperçu au survol de"),
++("Show me holding", "Zeig mir: Taste gehalten", "Ver al mantener", "Aperçu en maintenant"),
++("Enemy", "Feind", "Enemigo", "Ennemi"),
++("Neutral", "Neutral", "Neutral", "Neutre"),
++("Friendly", "Freund", "Amistoso", "Allié"),
++("Object", "Objekt", "Objeto", "Objet"),
++("Shift", "Umschalt", "Mayús", "Maj"),
++("Ctrl", "Strg", "Ctrl", "Ctrl"),
++("Alt", "Alt", "Alt", "Alt"),
++("Your ring is switched off", "Dein Ring ist ausgeschaltet", "Tu anillo está desactivado", "Votre anneau est désactivé"),
++("Shows it in the picture. Nothing changes on your cursor.", "Zeigt es im Bild. An deinem Cursor ändert sich nichts.",
++ "Lo muestra en la imagen. En tu cursor no cambia nada.", "Le montre dans l'image. Rien ne change sur votre curseur."),
++("Hovering", "Maus darüber", "Al pasar por encima", "Au survol"),
++("Grow over what you can click", "Größer über Anklickbarem", "Crecer sobre lo clicable", "Grandir sur le cliquable"),
++("Your ring swells a little over people, creatures and things like herbs, chests and mailboxes. Your timers grow with it. Nameplates and unit frames count too.",
++ "Dein Ring wird über Spielern, Kreaturen und Dingen wie Kräutern, Truhen und Briefkästen etwas größer. Deine Timer wachsen mit. Namensplaketten und Einheitenfenster zählen auch.",
++ "Tu anillo crece un poco sobre jugadores, criaturas y cosas como hierbas, cofres y buzones. Tus temporizadores crecen con él. Las placas de nombre y los marcos de unidad también cuentan.",
++ "Votre anneau grossit un peu sur les joueurs, les créatures et les objets comme les plantes, coffres et boîtes aux lettres. Vos minuteurs grandissent avec lui. Les barres d'info et cadres d'unité comptent aussi."),
++("Grow by", "Größer um", "Crecer un", "Grandir de"),
++("Colour by who it is", "Farbe je nach Ziel", "Color según quién sea", "Couleur selon la cible"),
++("Your ring takes on a colour for enemies, neutral creatures and friends. Everything else about it stays as it is.",
++ "Dein Ring bekommt eine Farbe für Feinde, neutrale Kreaturen und Freunde. Alles andere an ihm bleibt gleich.",
++ "Tu anillo toma un color para enemigos, criaturas neutrales y amigos. Todo lo demás sigue igual.",
++ "Votre anneau prend une couleur pour les ennemis, les créatures neutres et les alliés. Le reste ne change pas."),
++("Click to change the colour.", "Klicken, um die Farbe zu ändern.", "Haz clic para cambiar el color.", "Cliquez pour changer la couleur."),
++("Colour the trail too", "Auch die Spur färben", "Colorear también la estela", "Colorer aussi la traînée"),
++("Off, only the ring changes colour.", "Aus: Nur der Ring wechselt die Farbe.", "Desactivado, solo cambia el color del anillo.", "Désactivé, seul l'anneau change de couleur."),
++("Also over buttons and bags", "Auch über Knöpfen und Taschen", "También sobre botones y bolsas", "Aussi sur les boutons et sacs"),
++("Grows over the game's own buttons as well. Off, your ring stays calm as you cross your action bars.",
++ "Wächst auch über den Knöpfen des Spiels. Aus: Dein Ring bleibt ruhig, wenn du über deine Aktionsleisten fährst.",
++ "Crece también sobre los botones del juego. Desactivado, tu anillo no se mueve al cruzar tus barras de acción.",
++ "Grandit aussi sur les boutons du jeu. Désactivé, votre anneau reste calme quand vous traversez vos barres d'action."),
++("The game is hiding who's who in combat, so the colours only show outside it.",
++ "Das Spiel verbirgt im Kampf, wer wer ist. Die Farben siehst du nur außerhalb.",
++ "El juego oculta quién es quién en combate, así que los colores solo se ven fuera de él.",
++ "Le jeu cache qui est qui en combat : les couleurs ne s'affichent donc qu'en dehors."),
++("Holding a key", "Taste halten", "Al mantener una tecla", "En maintenant une touche"),
++("Show my cursor", "Meinen Cursor zeigen", "Mostrar mi cursor", "Montrer mon curseur"),
++("Hold a key and Lumen shows you where your cursor is, for as long as you hold it. It works after Lumen has faded out, too.",
++ "Halte eine Taste, und Lumen zeigt dir, wo dein Cursor ist, solange du sie hältst. Das klappt auch, wenn Lumen ausgeblendet ist.",
++ "Mantén una tecla y Lumen te muestra dónde está tu cursor mientras la mantengas. También funciona cuando Lumen se ha desvanecido.",
++ "Maintenez une touche et Lumen vous montre où est votre curseur tant que vous la tenez. Cela marche aussi quand Lumen s'est estompé."),
++("Off", "Aus", "No", "Non"),
++("Ping", "Ping", "Pulso", "Ping"),
++("Light", "Licht", "Luz", "Lueur"),
++("Lines", "Linien", "Líneas", "Lignes"),
++("Rings close in on your cursor.", "Ringe ziehen sich um deinen Cursor zusammen.", "Unos anillos se cierran sobre tu cursor.", "Des anneaux se resserrent sur votre curseur."),
++("A soft glow around your cursor. It brightens and never darkens the game.",
++ "Ein sanftes Leuchten um deinen Cursor. Es hellt nur auf und verdunkelt das Spiel nie.",
++ "Un brillo suave alrededor de tu cursor. Ilumina y nunca oscurece el juego.",
++ "Une lueur douce autour de votre curseur. Elle éclaire et n'assombrit jamais le jeu."),
++("Lines across the whole screen that meet at your cursor.", "Linien über den ganzen Bildschirm, die sich an deinem Cursor treffen.",
++ "Líneas por toda la pantalla que se cruzan en tu cursor.", "Des lignes sur tout l'écran qui se croisent sur votre curseur."),
++("Hold for", "Halten für", "Mantener", "Maintenir"),
++("How long you hold the key before anything shows, so your keybinds don't set it off.",
++ "Wie lange du die Taste hältst, bis etwas erscheint, damit deine Tastenkürzel es nicht auslösen.",
++ "Cuánto mantienes la tecla antes de que aparezca algo, para que tus atajos no lo activen.",
++ "Combien de temps tenir la touche avant l'affichage, pour que vos raccourcis ne le déclenchent pas."),
++("Shaking", "Schütteln", "Al agitar", "En secouant"),
++("Sonar and fireworks go off on a shake as well, when they're switched on.",
++ "Sonar und Feuerwerk reagieren auch aufs Schütteln, wenn sie an sind.",
++ "El sonar y los fuegos artificiales también se activan al agitar, si están encendidos.",
++ "Le sonar et les feux d'artifice réagissent aussi aux secousses, s'ils sont activés."),
++]
++# the two lists of commands, each with a new line in it
++def _with(rows, starts, find, add):
++    row = next(r for r in rows if r[0].startswith(starts))
++    out = []
++    for text, f, a in zip(row, find, add):
++        assert text.count(f) == 1, (f, text[:60])
++        out.append(text.replace(f, a))
++    return tuple(out)
++_r = ("|cffffffff/lumen reactions|r  hovering and key pings\n", "|cffffffff/lumen reactions|r  Maus darüber, Tasten-Pings\n",
++      "|cffffffff/lumen reactions|r  al pasar y con teclas\n", "|cffffffff/lumen reactions|r  survol et touches\n")
++_s = "|cffffffff/lumen share|r"
++TR7.append(_with(TR6, "|cffffffff/lumen|r  open these", (_s,) * 4, tuple(a + _s for a in _r)))
++_t = "/lumen cursortest"
++_h = ("/lumen reactions – hovering and key pings   ", "/lumen reactions – Maus darüber und Tasten-Pings   ",
++      "/lumen reactions – al pasar por encima y con teclas   ", "/lumen reactions – survol et touches   ")
++TR7.append(_with(TR5, "/lumen – open settings", (_t,) * 4, tuple(a + _t for a in _h)))
