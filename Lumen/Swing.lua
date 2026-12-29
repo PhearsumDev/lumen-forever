@@ -456,14 +456,14 @@ end
 
 -- the diameter: just outside your ring, or outside the GCD ring when that's outside too
 local function Diameter(db)
-    local r = db.ring
-    local style = ns.RING_STYLES[r.style] or ns.RING_STYLES[1]
+    local size = ns.RingSize(db)
+    local style = ns.RING_STYLES[db.ring.style] or ns.RING_STYLES[1]
     local k = style.kind == "runes" and 1.12 or 1.28
     local g = db.gcd
     if g.placement ~= "inside" and ns.GCDOrbitUsed(db) then
-        return r.size * (k + 0.3) + 14
+        return size * (k + 0.3) + 14
     end
-    return r.size * k + 6
+    return size * k + 6
 end
 ns.SwingDiameter = Diameter
 ns.SwingColour = Colour

@@ -1,4 +1,4 @@
-"""Writes Lumen/Locale_*.lua from the tables in tr1.py to tr6.py.
+"""Writes Lumen/Locale_*.lua from the tables in tr1.py to tr7.py.
 
 Each row is (English, German, Spanish, French), and the English has to match
 what Lumen shows exactly. Don't edit the Locale_*.lua files by hand: change
@@ -15,6 +15,7 @@ from tr3 import TR3
 from tr4 import TR4
 from tr5 import TR5
 from tr6 import TR6
+from tr7 import TR7
 import os
 DROP = {      # English that Lumen no longer shows
     'Arc and combo points',
@@ -29,6 +30,7 @@ DROP = {      # English that Lumen no longer shows
     'Combo points only',
     'Diamonds',
     'Edit ›',
+    'Find my cursor',
     'GCD only',
     'Green',
     'Halo strength',
@@ -36,6 +38,7 @@ DROP = {      # English that Lumen no longer shows
     'Inside the ring',
     'It now has its own |cffffffffGCD|r tab in the settings, with a Preview button so you can see it in action. You can also type |cffffffff/lumen gcd|r to go straight there.',
     "It sits just outside your ring, or outside the GCD ring when that's on the outside too.",
+    'Lost it in a big fight? Give the mouse a quick shake and your ring flares out, then settles back. Sonar reacts to a shake too.',
     'Match ring colour',
     'Medium',
     'Melee and ranged',
@@ -67,7 +70,7 @@ EXTRA = [
     ("trail", "Spur", "estela", "traînée"),
     ("swing timer", "Schlag-Timer", "temporizador", "minuteur"),
 ]
-ALL = [r for r in TR + TR2 + TR3 + TR4 + TR5 + TR6 + EXTRA if r[0] not in DROP]
+ALL = [r for r in TR + TR2 + TR3 + TR4 + TR5 + TR6 + TR7 + EXTRA if r[0] not in DROP]
 LANGS = [("deDE", 1), ("esES", 2), ("frFR", 3)]
 
 def lua(s):

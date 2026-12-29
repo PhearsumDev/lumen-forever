@@ -86,7 +86,7 @@ function ns.PowerRadius(db)
         d = ns.GCDDiameter(db)
     else
         local style = ns.RING_STYLES[db.ring.style] or ns.RING_STYLES[1]
-        d = db.ring.size * (style.kind == "runes" and 1.12 or 1.28) - 4
+        d = ns.RingSize(db) * (style.kind == "runes" and 1.12 or 1.28) - 4
     end
     return d / 2 + 6 + (db.power.thickness or 2) * 1.5
 end

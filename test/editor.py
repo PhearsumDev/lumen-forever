@@ -53,7 +53,7 @@ NS.OpenTab("Behaviour"); Tick(1); local f=Sl("Fade out when idle"); assert(f:Get
 NS.db.general.fadeIdle,NS.db.general.idleDelay=true,7.5; NS.RefreshOptions(); assert(f:GetValue()==14 and NS.db.general.idleDelay==7.5,"saved delay shown, not changed")
 -- 6. just opening every page changes nothing
 NS.ResetAll(); NS.db.ring.haloAlpha,NS.db.ring.alpha,NS.db.trail.life,NS.db.ring.pulseSpeed,NS.db.ring.size=.333,.777,.4321,.05,55; local before=NS.ExportSettings()
-for _,n in ipairs{"Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Behaviour"} do NS.OpenTab(n); Tick(3) end
+for _,n in ipairs{"Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Reactions","Behaviour"} do NS.OpenTab(n); Tick(3) end
 assert(NS.ExportSettings()==before,"opening pages must not change settings"); NS.ResetAll()
 -- 7. the colour picker: picks live, cancel puts it back
 local info; function ColorPickerFrame:SetupColorPickerAndShow(i) info=i end; function ColorPickerFrame:GetColorRGB() return .1,.2,.3 end
@@ -87,8 +87,8 @@ MockMethods.SetClipsChildren=false; MockMethods.SetRotation=false; MockMethods.G
 ColorPickerFrame.SetColorRGB=function(s,r,g,b) s.c={r,g,b} end; ColorPickerFrame.GetColorRGB=function(s) return unpack(s.c) end; ColorPickerFrame.SetupColorPickerAndShow=false
 LoadLumen(); Fire("ADDON_LOADED","Lumen"); Fire("PLAYER_LOGIN"); RunTimers()
 LumenDB.notices.editor=true
-for _,n in ipairs{"Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Behaviour"} do NS.OpenTab(n); Tick(5) end
-assert(#panels==3 and NS.SettingsMode()=="Interface Options (older panel)")
+for _,n in ipairs{"Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Reactions","Behaviour"} do NS.OpenTab(n); Tick(5) end
+assert(#panels==4 and NS.SettingsMode()=="Interface Options (older panel)")
 NS.OpenTab("Ring"); for _,o in ipairs({unpack(ALL)}) do if o._kind=="FontString" and o._text=="+" and o:IsVisible() and not o._parent.label then o._parent._scripts.OnClick(o._parent); ColorPickerFrame:SetColorRGB(.2,.3,.4); ColorPickerFrame.func(); assert(NS.db.ring.r==.2) break end end
 ''')
 print('OLD CLIENTS OK')

@@ -63,6 +63,7 @@ def draw(rt,root,bg=(40,34,28)):
                     else: continue
             if t.tc: c=t.tc; src=src.crop((int(c[1]*src.width),int(c[3]*src.height),max(1,int(c[2]*src.width)),max(1,int(c[4]*src.height))))
             if w>4000 or h>4000: continue
+            if t.turn: src=src.transpose(Image.TRANSPOSE)
             src=src.resize((w,h),Image.LANCZOS if src.width>1 else 0)
             if t.rot: src=src.rotate(math.degrees(t.rot),Image.BICUBIC)
             v=[vc[1],vc[2],vc[3],vc[4] if vc[4] is not None else 1] if vc else [1,1,1,1]
@@ -85,6 +86,6 @@ def sheet(ims,cols,path,scale=1):
 if __name__=='__main__':
     rt=runtime(sys.argv[1] if len(sys.argv)>1 else 'enUS'); ims=[]
     rt.execute('LumenDB.notices.editor=true; SlashCmdList.LUMEN("window")')
-    for tab in ("Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Behaviour"):
+    for tab in ("Ring","Trail","GCD","Swing","Power","Sonar","Fireworks","Sword","Looks","Reactions","Behaviour"):
         rt.execute(f'if "{tab}"=="Sword" then NS.SetSword(true) end if "{tab}"=="Looks" then NS.SetSword(false) end NS.OpenTab("{tab}"); Tick(60)'); ims.append(draw(rt,'LumenOptions'))
     sheet(ims[:4],2,'/tmp/r1.png',.75); sheet(ims[4:8],2,'/tmp/r2.png',.75); sheet(ims[8:],2,'/tmp/r3.png',.75)

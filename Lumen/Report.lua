@@ -190,6 +190,17 @@ function ns.BuildReport()
             p and (p.enabled and "on" or "off") or "?"))
     end
 
+    -- hovering: whether the game says who's an enemy or a friend, seen since logging in
+    if ns.hoverSeen and ns.db and ns.db.hover then
+        local function state(s)
+            if s.ok == 0 and s.locked == 0 then return "not seen yet" end
+            return s.locked == 0 and "readable" or s.ok == 0 and "locked" or "sometimes locked"
+        end
+        local h, k = ns.db.hover, ns.db.keys
+        add(("Hovering: grow %s, colour %s; who's who %s out of combat, %s in combat; key pings %s"):format(h.grow and "on" or "off",
+            h.colour and "on" or "off", state(ns.hoverSeen.calm), state(ns.hoverSeen.combat), k.enabled and "on" or "off"))
+    end
+
     -- other addons (clashes are a common cause of odd behaviour)
     local names = {}
     local num = (C_AddOns and C_AddOns.GetNumAddOns) or GetNumAddOns

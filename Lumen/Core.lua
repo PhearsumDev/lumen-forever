@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 ns.MEDIA = MEDIA
-ns.VERSION = "1.20.5"   -- keep in step with ## Version in Lumen.toc
+ns.VERSION = "1.21.0"   -- keep in step with ## Version in Lumen.toc
 
 local GetCursorPosition, GetTime = GetCursorPosition, GetTime
 local sin, cos, sqrt, pi, floor, random, min, max = math.sin, math.cos, math.sqrt, math.pi, math.floor, math.random, math.min, math.max
@@ -69,6 +69,12 @@ ns.defaults = {
         combatOnly = false, hideMouselook = true, shake = true,
         fadeIdle = false, idleDelay = 3,
     },
+    -- 1.21 hovering: grow over things you can click, by so many per cent; colour by who it is.
+    -- e_ = enemies, n_ = neutral, f_ = friends; trail = the trail takes the colour too; ui = buttons and bags count
+    hover = { grow = false, by = 25, colour = false, trail = true, ui = false,
+              e_r = 1.0, e_g = 0.29, e_b = 0.24, n_r = 1.0, n_g = 0.82, n_b = 0.24, f_r = 0.31, f_g = 0.88, f_b = 0.35 },
+    -- 1.21 key pings: what holding each key shows ("none", "ping", "light" or "lines"), after so many seconds
+    keys = { enabled = false, shift = "ping", ctrl = "none", alt = "none", hold = 0.25 },
     -- 1.1 extras
     sonar = { enabled = false, interval = 3, size = 130, alpha = 0.8, matchRing = true, r = 0.30, g = 1.0, b = 0.85 },
     -- 1.10 fireworks (replace the spotlight): interval 0 = shake only; size scales the burst;
@@ -367,6 +373,20 @@ end
 ns.RingColor = RingColor
 ns.RING_FRACTION = RING_FRACTION
 
+-- Hovering (Reactions.lua) makes the ring and everything around it bigger and
+-- colours the ring. It's set just before drawing and cleared straight after,
+-- both here and in the settings picture, so nothing else ever sees it.
+local hoverGrow, hoverTint, hoverR, hoverG, hoverB, hoverTrail = 1, 0, 1, 1, 1, false
+function ns.SetHover(grow, tint, r, g, b, trail)
+    hoverGrow, hoverTint, hoverTrail = grow or 1, tint or 0, trail
+    if r then hoverR, hoverG, hoverB = r, g, b end
+end
+function ns.RingSize(D) return D.ring.size * hoverGrow end
+function ns.Tint(forTrail, r, g, b)
+    if hoverTint == 0 or (forTrail and not hoverTrail) then return r, g, b end
+    return r + (hoverR - r) * hoverTint, g + (hoverG - g) * hoverTint, b + (hoverB - b) * hoverTint
+end
+
 local function ExtraColor(e)
     if e.matchRing then return RingColor() end
     return e.r, e.g, e.b
@@ -498,7 +518,9 @@ local function UpdateRing(self, x, y, elapsed, flare, boost)
     local kind = style.kind or "ring"
     HideRingParts(kind)
 
-    local cr, cg, cb = RingColor()
+    local cr, cg, cb = ns.Tint(false, RingColor())
+    local fr, fg, fb = ns.Tint(false, 1, 1, 1)              -- for rings with their own colours
+    local rsize = ns.RingSize(db)
     local pulse = r.pulse and (1 + sin(clock * r.pulseSpeed * pi * 2) * r.pulseDepth) or 1
     local a = r.alpha * visAlpha
     if r.spin ~= 0 and kind ~= "reticle" then
@@ -508,7 +530,7 @@ local function UpdateRing(self, x, y, elapsed, flare, boost)
     end
 
     if kind == "reticle" then
-        local box = r.size * pulse
+        local box = rsize * pulse
         local tighten = 0                                   -- brackets close in as the GCD runs
         if ns.gcd and ns.gcd.progress and ns.GCDOnReticle and ns.GCDOnReticle(db) then
             tighten = (1 - ns.gcd.progress) * 0.9
@@ -540,11 +562,11 @@ local function UpdateRing(self, x, y, elapsed, flare, boost)
         ticks:Show()
     elseif kind == "runes" then
         local grow = pulse * (1 + flare * 1.0)
-        Place(runeTex, self, x, y, r.size / 0.8 * grow)     -- outer ring at 80% of the texture
+        Place(runeTex, self, x, y, rsize / 0.8 * grow)     -- outer ring at 80% of the texture
         Rotate(runeTex, spinAngle)
         runeTex:SetVertexColor(cr, cg, cb, a)
         runeTex:Show()
-        local gs = r.size / RING_FRACTION * grow
+        local gs = rsize / RING_FRACTION * grow
         if r.halo then
             Place(runeGlow, self, x, y, gs)
             runeGlow:SetVertexColor(cr, cg, cb, r.haloAlpha * a * (1 + flare * 0.5))
@@ -560,9 +582,9 @@ local function UpdateRing(self, x, y, elapsed, flare, boost)
             shadow:Hide()
         end
     else
-        local size = r.size * pulse * (1 + flare * 1.8) / RING_FRACTION
+        local size = rsize * pulse * (1 + flare * 1.8) / RING_FRACTION
         Place(ring, self, x, y, size)
-        if style.fullColour then ring:SetVertexColor(1, 1, 1, a) else ring:SetVertexColor(cr, cg, cb, a) end
+        if style.fullColour then ring:SetVertexColor(fr, fg, fb, a) else ring:SetVertexColor(cr, cg, cb, a) end
         Rotate(ring, spinAngle)
         ring:Show()
         if style.laurel then                                -- the wreath stays upright
@@ -582,7 +604,7 @@ local function UpdateRing(self, x, y, elapsed, flare, boost)
                 Place(tw, self, x, y, size)
                 Rotate(tw, spinAngle)
                 local k = math.max(0, math.sin(t + (i - 1) * math.pi))
-                tw:SetVertexColor(1, 1, 1, a * (0.15 + 0.85 * k * k))
+                tw:SetVertexColor(fr, fg, fb, a * (0.15 + 0.85 * k * k))
                 tw:Show()
             end
         else
@@ -784,6 +806,7 @@ host:SetScript("OnUpdate", function(self, elapsed)
         self.leftHeld = nil
     end
     if looking then lastMoveTime = clock end
+    if ns.KeysTick and ns.KeysTick(elapsed) then lastMoveTime = clock end      -- a key ping wakes Lumen up
 
     local show = ShouldShow(looking)
     local g = db.general
@@ -822,6 +845,7 @@ host:SetScript("OnUpdate", function(self, elapsed)
     -- ring (any shape) and where everything that follows it sits
     local r = db.ring
     local rx, ry = x + r.offsetX / scale, y - r.offsetY / scale
+    if ns.UpdateReactions then ns.UpdateReactions(self, rx, ry, elapsed, show, visAlpha) end
     UpdateRing(self, rx, ry, elapsed, flare, boost)
 
     -- trail: spawn
@@ -862,6 +886,7 @@ host:SetScript("OnUpdate", function(self, elapsed)
         local rainbow = t.rainbow
         local ts = ns.TRAIL_STYLES[t.style]
         if ts and ts.fullColour then tr, tg, tb, rainbow = 1, 1, 1, false end
+        tr, tg, tb = ns.Tint(true, tr, tg, tb)
         for i = 1, MAX_PARTICLES do
             local p = particles[i]
             if p and p.active then
@@ -893,7 +918,7 @@ host:SetScript("OnUpdate", function(self, elapsed)
                         tex:SetSize(s, s)
                     end
                     if rainbow then
-                        local cr, cg, cb = HSV(p.hue, 0.6, 1)
+                        local cr, cg, cb = ns.Tint(true, HSV(p.hue, 0.6, 1))
                         tex:SetVertexColor(cr, cg, cb, t.alpha * fade * fade * visAlpha)
                     elseif p.shade then
                         local w = p.shade
@@ -914,6 +939,7 @@ host:SetScript("OnUpdate", function(self, elapsed)
     if ns.UpdateSwing then ns.UpdateSwing(self, rx, ry, show, visAlpha) end
     if ns.UpdatePower then ns.UpdatePower(self, rx, ry, show, visAlpha) end
     UpdateSword(self, x, y, scale, show)
+    ns.SetHover()
     lastX, lastY = x, y
 end)
 
@@ -1473,7 +1499,7 @@ loader:SetScript("OnEvent", function(self, event, name)
 end)
 
 -- Serialise the current settings as a Settings.lua file.
-local ORDER = { "enabled", "ring", "trail", "general", "sonar", "fireworks", "gcd", "cast", "swing", "power", "sword" }
+local ORDER = { "enabled", "ring", "trail", "general", "hover", "keys", "sonar", "fireworks", "gcd", "cast", "swing", "power", "sword" }
 local function Num(v)
     if v == floor(v) then return tostring(v) end
     return (string.format("%.3f", v):gsub("0+$", ""):gsub("%.$", ""))
@@ -1541,6 +1567,8 @@ SlashCmdList.LUMEN = function(msg)
         ns.OpenTab("Swing")
     elseif msg == "power" then
         ns.OpenTab("Power")
+    elseif msg == "reactions" or msg == "hover" or msg == "keys" then
+        ns.OpenTab("Reactions")
     elseif msg == "winter" or msg == "winterveil" then
         ns.ShowWinterVeil()
     elseif msg == "surprise" then
@@ -1556,7 +1584,7 @@ SlashCmdList.LUMEN = function(msg)
     elseif msg == "thanks" then
         ns.ShowFounders()
     elseif msg == "help" then
-        Print("/lumen – open settings   /lumen window – standalone window   /lumen tour – show me around   /lumen report – copy a bug report   /lumen share, /lumen import – look codes   /lumen toggle – on/off   /lumen reset – defaults   /lumen undo – undo   /lumen gcd – GCD ring and casts   /lumen swing – swing timer   /lumen power – power and combo points   /lumen cursortest – sword cursor test")
+        Print("/lumen – open settings   /lumen window – standalone window   /lumen tour – show me around   /lumen report – copy a bug report   /lumen share, /lumen import – look codes   /lumen toggle – on/off   /lumen reset – defaults   /lumen undo – undo   /lumen gcd – GCD ring and casts   /lumen swing – swing timer   /lumen power – power and combo points   /lumen reactions – hovering and key pings   /lumen cursortest – sword cursor test")
     else
         ns.ToggleOptions()
     end

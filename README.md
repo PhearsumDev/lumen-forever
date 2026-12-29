@@ -14,6 +14,7 @@ Lumen is a World of Warcraft: Forever addon that puts a glowing ring around your
 - **Trail:** ten particle types, from soft glows to drifting snowflakes
 - **Timers:** GCD, casts, channels, melee and ranged swings, power and combo points, each with its own switch
 - **Extras:** sonar pings, fireworks, and a sword for your cursor's gauntlet
+- **Reactions:** grows and changes colour over enemies and friends, shows itself when you hold a key, flares when you shake the mouse
 - **Looks:** fourteen ready-made, a random one when you press Surprise me, and short codes for sharing yours
 - **Live settings:** click any part of the picture to edit it, and see each change as you make it
 - **Profiles:** share one setup across characters, or keep them separate
@@ -40,6 +41,7 @@ If you've put a backup in `Settings.lua`, copy it somewhere safe before you upda
 | `/lumen surprise` | roll a random look |
 | `/lumen share`, `/lumen import` | copy your look as a code, or paste one in |
 | `/lumen gcd`, `/lumen swing`, `/lumen power` | go straight to that part |
+| `/lumen reactions` | hovering, key pings and shaking |
 | `/lumen report` | copy a report for a bug |
 | `/lumen help` | list the commands |
 
@@ -59,6 +61,7 @@ Lumen is plain Lua with no libraries. The addon is in `Lumen/`:
 | --- | --- |
 | `Core.lua` | the ring, trail, looks, profiles, undo and commands |
 | `Editor.lua` | the settings pages, live picture and tour |
+| `Reactions.lua` | hovering and key pings |
 | `GCD.lua`, `Cast.lua`, `Swing.lua`, `Power.lua` | the timers |
 | `Share.lua` | look codes and Surprise me |
 | `Locale_*.lua` | translations, written by `tools/locales/gen_locales.py` |

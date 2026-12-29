@@ -2,7 +2,7 @@
 ## Title: |cffb8a6ffLumen|r
 ## Notes: Makes your cursor easy to find with rings, glows and trails. Type /lumen to customise.
 ## Author: Nick
-## Version: 1.20.5
+## Version: 1.21.0
 ## SavedVariables: LumenDB
 ## SavedVariablesPerCharacter: LumenCharDB
 ## IconTexture: Interface\AddOns\Lumen\Media\ring_soft
@@ -15,6 +15,7 @@ Locale_deDE.lua
 Locale_esES.lua
 Locale_frFR.lua
 Core.lua
+Reactions.lua
 GCD.lua
 Cast.lua
 GCDTest.lua

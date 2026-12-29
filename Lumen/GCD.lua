@@ -160,12 +160,12 @@ end
 
 -- the GCD ring's visible diameter: inside or just outside your ring
 function ns.GCDDiameter(db)
-    local r, g = db.ring, db.gcd
-    local style = ns.RING_STYLES[r.style] or ns.RING_STYLES[1]
+    local size, g = ns.RingSize(db), db.gcd
+    local style = ns.RING_STYLES[db.ring.style] or ns.RING_STYLES[1]
     if g.placement == "inside" then
-        return r.size * (style.kind == "runes" and 0.5 or 0.66)
+        return size * (style.kind == "runes" and 0.5 or 0.66)
     end
-    return r.size * (style.kind == "runes" and 1.12 or 1.28) + 6
+    return size * (style.kind == "runes" and 1.12 or 1.28) + 6
 end
 
 -- Is anything using the GCD ring's spot: the GCD ring itself, or casts?
