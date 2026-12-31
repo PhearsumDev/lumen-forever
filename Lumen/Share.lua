@@ -391,7 +391,7 @@ local NOUNS = {        -- by colour, going round the colour wheel
     { "Wisp", "Jade", "Fern" }, { "Tide", "Frost", "Lagoon" }, { "Moon", "Sapphire", "Star" },
     { "Sigil", "Amethyst", "Nebula" }, { "Blossom", "Heart", "Petal" },
 }
-local SPINNERS = { Dotted = true, Dashed = true, Runes = true }
+local SPINNERS = { Dotted = true, Dashed = true, Runes = true, Vine = true }
 
 function ns.SurpriseLook(rand)
     rand = rand or math.random
@@ -427,6 +427,7 @@ function ns.SurpriseLook(rand)
     end
     t.size, t.life, t.spacing = between(10, 22, 1), between(0.35, 0.8, 0.05), between(4, 12, 1)
     t.drift = chance(0.3)
+    for k, v in pairs(ns.TRAIL_STYLES[t.style].roll or {}) do t[k] = v end      -- feathers and the like need room
     if chance(0.25) then                                 -- now and then the trail takes a neighbouring colour
         t.matchRing = false
         t.r, t.g, t.b = ns.HSV(hue + pick({ 0.08, -0.08, 0.5 }), 0.6, 1)

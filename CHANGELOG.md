@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.22.2
+
+**A look for every class.** Nine new looks, each with a trail of its own:
+
+- **Warrior:** embers, and a shockwave when you shake the mouse
+- **Paladin:** motes of light that drift upward
+- **Hunter:** a reticle, and arrowheads that point where you're going
+- **Rogue:** a thin ring and a wisp of smoke
+- **Priest:** falling feathers
+- **Shaman:** crackling lightning
+- **Mage:** glittering ice shards
+- **Warlock:** fel runes and shadow
+- **Druid:** a ring of vines and falling leaves
+
+They're on a card at the top of the **Looks** page, which marks your own
+class. Click a colour to try any of the others. The fourteen looks you
+already had are underneath.
+
+**Match my class.** Switch it on and each of your characters wears its own
+class's look, even when they share a profile. Change one however you like and
+Lumen remembers it for that class. Your timers and other settings don't
+change, and switching it off brings your own look back. It's off to start
+with.
+
+**New styles for anyone.** The Vine ring and eight new trails (Ember, Mote,
+Arrow, Smoke, Feather, Shard, Leaf and Lightning) are in the normal pickers
+too, and Surprise me can roll them.
+
+**Also in this version:**
+
+- If you're updating, Lumen tells you once about the **Reactions** page,
+  where your ring can react to what you hover over and the keys you hold.
+  `/lumen news` brings the message back.
+- When your ring takes on a colour close to its own, like a red ring over an
+  enemy, it flashes white first so you can still tell.
+- Two look names fit their buttons again in German.
+- Lumen is now only marked for Forever and retail 12.1.5. It was never tested
+  on the Classic versions, so they'll show it as out of date.
+
+**When you update:** this adds new files, so fully restart the game rather
+than using `/reload`. If you keep a backup in `Settings.lua`, copy it
+somewhere first, because the new version comes with a blank one.
+
 ## 1.21.0
 
 **Reactions.** A new tab in Lumen's settings, for things your cursor does in

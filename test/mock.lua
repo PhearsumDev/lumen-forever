@@ -181,7 +181,7 @@ Settings = {
 }
 function HideUIPanel(f) f:Hide() end
 
-local FILES = { "Settings.lua", "Locale.lua", "Locale_deDE.lua", "Locale_esES.lua", "Locale_frFR.lua", "Core.lua", "Reactions.lua", "GCD.lua", "Cast.lua", "GCDTest.lua", "PowerTest.lua", "Swing.lua", "Power.lua",
+local FILES = { "Settings.lua", "Locale.lua", "Locale_deDE.lua", "Locale_esES.lua", "Locale_frFR.lua", "Core.lua", "Classes.lua", "Reactions.lua", "GCD.lua", "Cast.lua", "GCDTest.lua", "PowerTest.lua", "Swing.lua", "Power.lua",
                 "Fireworks.lua", "Report.lua", "Share.lua", "Options.lua", "Editor.lua" }
 function LoadLumen(dir)
     dir = dir or "Lumen/"

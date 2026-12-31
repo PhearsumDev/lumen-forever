@@ -130,7 +130,7 @@ end
 -- Easing in and out. s is a reaction in progress: how far the ring has grown
 -- and coloured (0 to 1), and how strongly each ping shows.
 ------------------------------------------------------------------------
-function ns.NewReaction() return { grow = 0, tint = 0, r = 1, g = 1, b = 1, ping = 0, light = 0, lines = 0, at = 0 } end
+function ns.NewReaction() return { grow = 0, tint = 0, r = 1, g = 1, b = 1, ping = 0, light = 0, lines = 0, at = 0, pop = 0 } end
 
 local PREFIX = { enemy = "e_", neutral = "n_", friend = "f_" }
 function ns.HoverColour(h, kind)
@@ -144,6 +144,12 @@ function ns.StepReaction(s, h, elapsed, grow, kind, want)
     s.grow = s.grow + ((grow and 1 or 0) - s.grow) * e
     if s.grow < 0.003 then s.grow = 0 end
     local r, g, b = ns.HoverColour(h, kind)
+    s.pop = max(0, s.pop - elapsed * 3)
+    if r and kind ~= s.kind then                          -- a red ring turning red needs something more
+        local mr, mg, mb = ns.RingColor()
+        if (mr - r) ^ 2 + (mg - g) ^ 2 + (mb - b) ^ 2 < 0.2 then s.pop = 0.9 end
+    end
+    s.kind = kind
     if r then
         if s.tint < 0.02 then s.r, s.g, s.b = r, g, b             -- nothing showing yet: start from the right colour
         else s.r, s.g, s.b = s.r + (r - s.r) * e, s.g + (g - s.g) * e, s.b + (b - s.b) * e end
@@ -268,7 +274,7 @@ function ns.UpdateReactions(self, x, y, elapsed, show, visAlpha)
     local h = db.hover
     local over = show and (h.grow or h.colour) and Hovered(h) or nil
     ns.StepReaction(live, h, elapsed, over and h.grow, h.colour and over or nil, show and effects or nil)
-    ns.SetHover(1 + live.grow * h.by / 100, live.tint, live.r, live.g, live.b, h.trail)
+    ns.SetHover(1 + live.grow * h.by / 100, live.tint, live.r, live.g, live.b, h.trail, live.pop)
     local r, g, b = ns.Tint(false, ns.RingColor())
     pings.Draw(live, self, "BOTTOMLEFT", x, y, ns.RingSize(db) / 2, ns.OuterRadius(db), 1,
         x, self:GetWidth() - x, self:GetHeight() - y, y, r, g, b, visAlpha)

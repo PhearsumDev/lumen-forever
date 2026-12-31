@@ -52,7 +52,7 @@ TR5 = [
 ("Save to file", "In Datei speichern", "Guardar en archivo", "Enregistrer dans un fichier"),
 ("Thanks for testing", "Danke fürs Testen", "Gracias por probar", "Merci d'avoir testé"),
 ("The Forever beta is wrapping up. Thanks to everyone who tested Lumen along the way. To celebrate, there's a new look: |cffffffffFounder's Laurel|r, with fireworks when you shake the mouse and a confetti trail.",
- "Die Forever-Beta geht zu Ende. Danke an alle, die Lumen getestet haben. Zur Feier gibt es einen neuen Look: |cffffffffGründerlorbeer|r, mit Feuerwerk beim Mausschütteln und einer Konfettispur.",
+ "Die Forever-Beta geht zu Ende. Danke an alle, die Lumen getestet haben. Zur Feier gibt es einen neuen Look: |cffffffffLorbeer der Gründer|r, mit Feuerwerk beim Mausschütteln und einer Konfettispur.",
  "La beta de Forever termina. Gracias a todos los que probaron Lumen. Para celebrarlo hay una apariencia nueva: |cffffffffLaurel del fundador|r, con fuegos artificiales al agitar el ratón y una estela de confeti.",
  "La bêta de Forever se termine. Merci à tous ceux qui ont testé Lumen. Pour fêter ça, une nouvelle apparence : |cffffffffLaurier du fondateur|r, avec feux d'artifice en secouant la souris et une traînée de confettis."),
 ("The GCD ring has moved", "Der GCD-Ring ist umgezogen", "El anillo de GCD se ha movido", "L'anneau de GCD a déménagé"),

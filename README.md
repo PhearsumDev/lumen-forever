@@ -10,17 +10,20 @@ Lumen is a World of Warcraft: Forever addon that puts a glowing ring around your
 
 ## Features
 
-- **Ring:** twelve styles, any colour, class colour or rainbow
-- **Trail:** ten particle types, from soft glows to drifting snowflakes
+- **Ring:** thirteen styles, any colour, class colour or rainbow
+- **Trail:** eighteen kinds, from soft glows to falling leaves and lightning
 - **Timers:** GCD, casts, channels, melee and ranged swings, power and combo points, each with its own switch
 - **Extras:** sonar pings, fireworks, and a sword for your cursor's gauntlet
 - **Reactions:** grows and changes colour over enemies and friends, shows itself when you hold a key, flares when you shake the mouse
-- **Looks:** fourteen ready-made, a random one when you press Surprise me, and short codes for sharing yours
+- **Looks:** one for each class, fourteen more, a random one when you press Surprise me, and short codes for sharing yours
 - **Live settings:** click any part of the picture to edit it, and see each change as you make it
+- **Match my class:** each character wears its own class's look, even on a shared profile
 - **Profiles:** share one setup across characters, or keep them separate
 - **Languages:** English, German, Spanish and French
 
-![All fourteen looks](media/6-all-looks.png)
+![A look for each of the nine classes](media/7-class-looks.png)
+
+![The other fourteen looks, and a random one](media/6-all-looks.png)
 
 ## Installing
 
@@ -61,6 +64,7 @@ Lumen is plain Lua with no libraries. The addon is in `Lumen/`:
 | --- | --- |
 | `Core.lua` | the ring, trail, looks, profiles, undo and commands |
 | `Editor.lua` | the settings pages, live picture and tour |
+| `Classes.lua` | the class looks and Match my class |
 | `Reactions.lua` | hovering and key pings |
 | `GCD.lua`, `Cast.lua`, `Swing.lua`, `Power.lua` | the timers |
 | `Share.lua` | look codes and Surprise me |
@@ -72,5 +76,7 @@ The tests run the addon's real code against a small stand-in for the game:
 pip install lupa pillow
 python3 test/run.py
 ```
+
+`tools/textures.py` draws the class looks' textures, and `tools/screenshots.py` draws the pictures on this page.
 
 [Changelog](CHANGELOG.md)

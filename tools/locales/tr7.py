@@ -66,6 +66,39 @@ TR7 = [
  "Sonar und Feuerwerk reagieren auch aufs Schütteln, wenn sie an sind.",
  "El sonar y los fuegos artificiales también se activan al agitar, si están encendidos.",
  "Le sonar et les feux d'artifice réagissent aussi aux secousses, s'ils sont activés."),
+# 1.21.1: the one-time message about them
+("Your ring can react now", "Dein Ring kann jetzt reagieren", "Tu anillo ahora puede reaccionar", "Votre anneau peut maintenant réagir"),
+("It can grow and change colour over enemies and friends, and show you where your cursor is while you hold Shift, Ctrl or Alt. It's all off until you switch it on.",
+ "Er kann über Feinden und Freunden größer werden und die Farbe wechseln und dir zeigen, wo dein Cursor ist, solange du Umschalt, Strg oder Alt hältst. Anfangs ist alles aus.",
+ "Puede crecer y cambiar de color sobre enemigos y amigos, y mostrarte dónde está tu cursor mientras mantienes Mayús, Ctrl o Alt. Al principio está todo desactivado.",
+ "Il peut grandir et changer de couleur sur les ennemis et les alliés, et vous montrer où est votre curseur tant que vous tenez Maj, Ctrl ou Alt. Tout est désactivé au départ."),
+("Close", "Schließen", "Cerrar", "Fermer"),
+]
+# 1.22: class looks. The class names are the game's own
+TR7 += [
+("Class looks", "Klassen-Looks", "Apariencias de clase", "Apparences de classe"),
+("More looks", "Weitere Looks", "Más apariencias", "Autres apparences"),
+("Warrior", "Krieger", "Guerrero", "Guerrier"), ("Paladin", "Paladin", "Paladín", "Paladin"), ("Hunter", "Jäger", "Cazador", "Chasseur"),
+("Rogue", "Schurke", "Pícaro", "Voleur"), ("Priest", "Priester", "Sacerdote", "Prêtre"), ("Shaman", "Schamane", "Chamán", "Chaman"),
+("Mage", "Magier", "Mago", "Mage"), ("Warlock", "Hexenmeister", "Brujo", "Démoniste"), ("Druid", "Druide", "Druida", "Druide"),
+("Embers and a shockwave", "Glut und eine Schockwelle", "Ascuas y una onda de choque", "Braises et onde de choc"),
+("Rising motes of light", "Aufsteigende Lichtfunken", "Motas de luz que suben", "Lueurs qui s'élèvent"),
+("A reticle and arrowheads", "Fadenkreuz und Pfeilspitzen", "Retícula y puntas de flecha", "Réticule et pointes de flèche"),
+("A thin ring and smoke", "Dünner Ring und Rauch", "Un anillo fino y humo", "Anneau fin et fumée"),
+("Falling feathers", "Fallende Federn", "Plumas que caen", "Plumes qui tombent"),
+("Crackling lightning", "Knisternde Blitze", "Rayos crepitantes", "Éclairs crépitants"),
+("Glittering ice shards", "Glitzernde Eissplitter", "Esquirlas de hielo", "Éclats de glace"),
+("Fel runes and shadow", "Teufelsrunen und Schatten", "Runas viles y sombras", "Runes gangrenées et ombre"),
+("Vines and falling leaves", "Ranken und fallende Blätter", "Enredaderas y hojas", "Lianes et feuilles mortes"),
+("click a colour to try it", "Farbe anklicken und testen", "haz clic en un color", "cliquez sur une couleur"),
+("Your class", "Deine Klasse", "Tu clase", "Votre classe"),
+("Match my class", "Passend zur Klasse", "Según mi clase", "Selon ma classe"),
+("Gives each class its own look, starting with the one above. Change it however you like: Lumen remembers one for each class, on all your characters. Switch it off and your own look comes back.",
+ "Gibt jeder Klasse ihren eigenen Look, zuerst den von oben. Ändere ihn, wie du magst: Lumen merkt sich einen pro Klasse, für alle deine Charaktere. Schaltest du es aus, kommt dein eigener Look zurück.",
+ "Da a cada clase su propia apariencia, empezando por la de arriba. Cámbiala como quieras: Lumen recuerda una por clase, en todos tus personajes. Al desactivarlo vuelve tu propia apariencia.",
+ "Donne à chaque classe sa propre apparence, en commençant par celle du dessus. Modifiez-la à votre goût : Lumen en retient une par classe, pour tous vos personnages. Désactivez-le et la vôtre revient."),
+("Vine", "Ranke", "Enredadera", "Liane"), ("Ember", "Glut", "Ascua", "Braise"), ("Mote", "Lichtfunke", "Mota", "Lueur"), ("Arrow", "Pfeil", "Flecha", "Flèche"),
+("Smoke", "Rauch", "Humo", "Fumée"), ("Feather", "Feder", "Pluma", "Plume"), ("Shard", "Splitter", "Esquirla", "Éclat"), ("Leaf", "Blatt", "Hoja", "Feuille"),
 ]
 # the two lists of commands, each with a new line in it
 def _with(rows, starts, find, add):

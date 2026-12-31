@@ -10,7 +10,7 @@ local DB = Login()
 local Y = NS.WinterVeilYear
 assert(Y({ year = 2026, month = 12, day = 15 }) == nil and Y({ year = 2026, month = 12, day = 16 }) == 2026)
 assert(Y({ year = 2027, month = 1, day = 2 }) == 2026 and Y({ year = 2027, month = 1, day = 3 }) == nil, "dates")
-assert(#NS.PRESETS == 14 and NS.PRESETS[13].name == "Candy Cane" and NS.PRESETS[14].name == "Fairy Lights", "looks")
+assert(#NS.PRESETS == 23 and NS.PRESETS[13].name == "Candy Cane" and NS.PRESETS[14].name == "Fairy Lights", "looks")
 local notice = LumenNotice
 assert(notice and notice:IsShown() and notice.title._text == "Happy Winter Veil!", "greeting")
 assert(notice.act.label._text == "Candy Cane" and notice.act2.label._text == "Fairy Lights" and notice.ok.label._text == "No thanks")
