@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 ns.MEDIA = MEDIA
-ns.VERSION = "1.21.0"   -- keep in step with ## Version in Lumen.toc
+ns.VERSION = "1.22.2"   -- keep in step with ## Version in Lumen.toc
 
 local GetCursorPosition, GetTime = GetCursorPosition, GetTime
 local sin, cos, sqrt, pi, floor, random, min, max = math.sin, math.cos, math.sqrt, math.pi, math.floor, math.random, math.min, math.max
@@ -27,6 +27,7 @@ ns.RING_STYLES = {
     -- 1.18 Winter Veil. fullColour: the texture has its own colours, so it's never tinted
     { name = "Candy Cane",   tex = "ring_candy",  fullColour = true, snowy = true },
     { name = "Fairy Lights", tex = "ring_lights", fullColour = true, twinkle = true, snowy = true },
+    { name = "Vine",      tex = "ring_vine" },            -- 1.22, for the druid look
 }
 local RETICLE_STYLE, RUNES_STYLE, LAUREL_STYLE, CANDY_STYLE, LIGHTS_STYLE = 8, 9, 10, 11, 12
 
@@ -41,6 +42,28 @@ ns.TRAIL_STYLES = {
     { name = "Peppermint", tex = "p_peppermint", spin = true, fullColour = true },  -- 1.18 Winter Veil
     { name = "Bulb",     tex = "p_bulb" },
     { name = "Snowflake", tex = "p_snowflake", spin = true, snow = true },   -- drifts down, swaying
+    -- 1.22, for the class looks, though anyone can use them. How each one moves:
+    --   rise = upward speed, from and to (negative falls); spread = sideways speed; sway = side to side
+    --   tumble = turning speed; flutter = narrows and widens as it turns; aim = points the way you moved
+    --   grow = swells instead of shrinking; alpha = how solid; linger = holds its brightness; glint = twinkles
+    --   vary = other colours mixed in: { r, g, b, from, to }; scale = drawn bigger than the Size slider says,
+    --   so 16 px suits every style; roll = settings Surprise me gives it; bolt = drawn as lightning
+    { name = "Ember",   tex = "p_spark", rise = { 20, 42 }, spread = 14, linger = true, own = true,
+      vary = { { 1, 0.80, 0.35, 0, 0.7 } }, roll = { life = 0.75, spacing = 7 } },
+    { name = "Mote",    tex = "p_glow", rise = { 25, 52 }, spread = 18, linger = true, own = true,
+      vary = { { 1, 1, 0.9, 0, 0.6 } }, roll = { life = 1.2, spacing = 13 } },
+    { name = "Arrow",   tex = "p_arrow", spin = true, aim = true, scale = 1.3, own = true,
+      roll = { life = 0.4, spacing = 16, additive = false, shrink = false } },
+    { name = "Smoke",   tex = "p_smoke", spin = true, rise = { 5, 13 }, spread = 9, sway = 16, tumble = 0.8, grow = 1.1, alpha = 0.45,
+      scale = 2.5, own = true, vary = { { 0.25, 0.22, 0.32, 0, 0.4 } }, roll = { life = 1.15, spacing = 9, additive = false } },
+    { name = "Feather", tex = "p_feather", spin = true, rise = { -40, -20 }, spread = 5, sway = 42, tumble = 1.6, flutter = true, linger = true,
+      scale = 1.75, own = true, roll = { life = 1.5, spacing = 28, additive = false, shrink = false } },
+    { name = "Shard",   tex = "p_shard", spin = true, rise = { -32, -14 }, spread = 26, tumble = 2.8, glint = true, linger = true,
+      scale = 1.6, own = true, vary = { { 1, 1, 1, 0, 0.5 } }, roll = { life = 1, spacing = 14 } },
+    { name = "Leaf",    tex = "p_leaf", spin = true, rise = { -44, -22 }, spread = 6, sway = 46, tumble = 2, flutter = true, linger = true,
+      scale = 1.5, own = true, vary = { { 1, 1, 0.8, 0, 0.2 }, { 0.95, 0.66, 0.2, 0.85, 1 }, { 1, 1, 0.8, 0, 0.2 }, { 0.86, 0.4, 0.17, 0.85, 1 } },
+      roll = { life = 1.5, spacing = 24, additive = false, shrink = false } },
+    { name = "Lightning", tex = "p_bolt", bolt = true, own = true, roll = { life = 0.6 } },
 }
 
 ns.defaults = {
@@ -279,42 +302,93 @@ local function HideBall()
     ballHalo:Hide(); ballCore:Hide(); arcs[1]:Hide(); arcs[2]:Hide()
 end
 
--- Lightning trail: the ball's recent path drawn as a jagged polyline of Line
--- regions (glow + core), re-jittered many times a second so it crackles.
+-- Lightning: a recent path drawn as a jagged polyline of Line regions (glow +
+-- core), re-jittered many times a second so it crackles. The sword's ball leaves
+-- one, and so does the Lightning trail; the settings picture draws its own.
 local canLine = host.CreateLine ~= nil
-local TRAIL_MAX, TRAIL_LIFE = 20, 0.3
-local trailX, trailY, trailT, trailN = {}, {}, {}, 0
-local jitX, jitY, midX, midY = {}, {}, {}, {}
-local lines, lineCount = {}, 0
-local nextJitter = 0
-local function NewLine(sub)
-    local l = host:CreateLine(nil, "OVERLAY", nil, sub)
-    l:SetTexture(MEDIA .. "fx_beam")
-    l:SetBlendMode("ADD")
-    l:Hide()
-    return l
-end
-local function GetLinePair(i)
-    local p = lines[i]
-    if not p then
-        p = { glow = NewLine(3), core = NewLine(4) }
-        lines[i] = p
+ns.canLine = canLine
+local BOLT_MAX = 28
+function ns.NewBolt(parent, layer, sub)
+    local B = { n = 0, x = {}, y = {}, t = {} }
+    local jx, jy, mx, my = {}, {}, {}, {}
+    local lines, drawn, nextJitter = {}, 0, 0
+    local function New(up)
+        local l = parent:CreateLine(nil, layer, nil, sub + up)
+        l:SetTexture(MEDIA .. "fx_beam")
+        l:SetBlendMode("ADD")
+        l:Hide()
+        return l
     end
-    return p
-end
-local function DrawSeg(i, x1, y1, x2, y2, gw, cw, r, g, b, a)
-    local p = GetLinePair(i)
-    p.glow:SetStartPoint("BOTTOMLEFT", host, x1, y1); p.glow:SetEndPoint("BOTTOMLEFT", host, x2, y2)
-    p.glow:SetThickness(gw); p.glow:SetVertexColor(r, g, b, a * 0.55); p.glow:Show()
-    p.core:SetStartPoint("BOTTOMLEFT", host, x1, y1); p.core:SetEndPoint("BOTTOMLEFT", host, x2, y2)
-    p.core:SetThickness(cw); p.core:SetVertexColor(0.85 + r * 0.15, 0.9 + g * 0.1, 1, a); p.core:Show()
-end
-local function HideLinesFrom(n)
-    for i = n, lineCount do
+    local function Seg(i, x1, y1, x2, y2, gw, cw, r, g, b, a)
         local p = lines[i]
-        if p then p.glow:Hide(); p.core:Hide() end
+        if not p then p = { glow = New(0), core = New(1) }; lines[i] = p end
+        p.glow:SetStartPoint("BOTTOMLEFT", parent, x1, y1); p.glow:SetEndPoint("BOTTOMLEFT", parent, x2, y2)
+        p.glow:SetThickness(gw); p.glow:SetVertexColor(r, g, b, a * 0.55); p.glow:Show()
+        p.core:SetStartPoint("BOTTOMLEFT", parent, x1, y1); p.core:SetEndPoint("BOTTOMLEFT", parent, x2, y2)
+        p.core:SetThickness(cw); p.core:SetVertexColor(0.85 + r * 0.15, 0.9 + g * 0.1, 1, a); p.core:Show()
     end
+    local function HideFrom(i)
+        for k = i, drawn do local p = lines[k]; if p then p.glow:Hide(); p.core:Hide() end end
+        drawn = min(drawn, i - 1)
+    end
+    function B.Clear() B.n = 0; if drawn > 0 then HideFrom(1) end end
+    function B.Age(now, life)                                -- forget the old end of the path
+        local keep = 0
+        for i = 1, B.n do
+            if now - B.t[i] < life then
+                keep = keep + 1
+                B.x[keep], B.y[keep], B.t[keep] = B.x[i], B.y[i], B.t[i]
+            end
+        end
+        B.n = keep
+    end
+    function B.Add(x, y, now, step, most)                    -- where it is now, once it's moved far enough
+        local n = B.n
+        if n == 0 or (x - B.x[n]) ^ 2 + (y - B.y[n]) ^ 2 >= step * step then
+            if n >= (most or BOLT_MAX) then
+                for i = 1, n - 1 do B.x[i], B.y[i], B.t[i] = B.x[i + 1], B.y[i + 1], B.t[i + 1] end
+                n = n - 1
+            end
+            n = n + 1
+            B.n, B.x[n], B.y[n], B.t[n] = n, x, y, now
+        else
+            B.t[n] = now                                     -- keep the head alive while still
+        end
+    end
+    -- size: how big the lightning is; pinned: the newest point is held to its spot
+    function B.Draw(now, life, size, r, g, b, alpha, pinned)
+        local J = 0.07 * size
+        if now >= nextJitter then                            -- re-crackle
+            nextJitter = now + 0.04
+            for i = 1, BOLT_MAX do
+                jx[i], jy[i] = (random() - 0.5) * J, (random() - 0.5) * J
+                mx[i], my[i] = (random() - 0.5) * J * 1.6, (random() - 0.5) * J * 1.6
+            end
+        end
+        local gw, cw = max(3, 0.1 * size), max(1.2, 0.028 * size)
+        local n = 0
+        for i = B.n, 2, -1 do                                -- newest to oldest
+            local fade = 1 - (now - B.t[i - 1]) / life
+            if fade > 0 then
+                local x1, y1 = B.x[i], B.y[i]
+                if i ~= B.n or not pinned then x1, y1 = x1 + jx[i], y1 + jy[i] end
+                local x2, y2 = B.x[i - 1] + jx[i - 1], B.y[i - 1] + jy[i - 1]
+                local hx, hy = (x1 + x2) / 2 + mx[i], (y1 + y2) / 2 + my[i]
+                local a = fade * fade * alpha
+                n = n + 1; Seg(n, x1, y1, hx, hy, gw, cw, r, g, b, a)
+                n = n + 1; Seg(n, hx, hy, x2, y2, gw, cw, r, g, b, a)
+                if mx[i] > J * 0.62 then                     -- the odd fork off a joint
+                    n = n + 1; Seg(n, hx, hy, hx + my[i] * 2.2, hy - mx[i] * 2.2, gw * 0.7, cw * 0.8, r, g, b, a * 0.7)
+                end
+            end
+        end
+        if n > drawn then drawn = n end
+        HideFrom(n + 1)
+    end
+    return B
 end
+local swordBolt = canLine and ns.NewBolt(host, "OVERLAY", 3)
+local trailBolt = canLine and ns.NewBolt(host, "BACKGROUND", -2)
 
 -- True when the cursor is over a unit or a world object with a tooltip, where
 -- the game swaps the gauntlet for an attack, loot or talk cursor. Guarded with
@@ -376,16 +450,20 @@ ns.RING_FRACTION = RING_FRACTION
 -- Hovering (Reactions.lua) makes the ring and everything around it bigger and
 -- colours the ring. It's set just before drawing and cleared straight after,
 -- both here and in the settings picture, so nothing else ever sees it.
-local hoverGrow, hoverTint, hoverR, hoverG, hoverB, hoverTrail = 1, 0, 1, 1, 1, false
-function ns.SetHover(grow, tint, r, g, b, trail)
-    hoverGrow, hoverTint, hoverTrail = grow or 1, tint or 0, trail
+-- pop: a short flash, for when the colour it's taking on is close to its own.
+local hoverGrow, hoverTint, hoverR, hoverG, hoverB, hoverTrail, hoverPop = 1, 0, 1, 1, 1, false, 0
+function ns.SetHover(grow, tint, r, g, b, trail, pop)
+    hoverGrow, hoverTint, hoverTrail, hoverPop = grow or 1, tint or 0, trail, pop or 0
     if r then hoverR, hoverG, hoverB = r, g, b end
 end
 function ns.RingSize(D) return D.ring.size * hoverGrow end
 function ns.Tint(forTrail, r, g, b)
     if hoverTint == 0 or (forTrail and not hoverTrail) then return r, g, b end
-    return r + (hoverR - r) * hoverTint, g + (hoverG - g) * hoverTint, b + (hoverB - b) * hoverTint
+    r, g, b = r + (hoverR - r) * hoverTint, g + (hoverG - g) * hoverTint, b + (hoverB - b) * hoverTint
+    if hoverPop > 0 then r, g, b = r + (1 - r) * hoverPop, g + (1 - g) * hoverPop, b + (1 - b) * hoverPop end
+    return r, g, b
 end
+function ns.HoverPop() return hoverPop end
 
 local function ExtraColor(e)
     if e.matchRing then return RingColor() end
@@ -426,7 +504,8 @@ function ns.ApplySettings()
     end
 end
 
-local function SpawnParticle(x, y)
+-- dx, dy: which way the cursor is going, for the styles that point
+local function SpawnParticle(x, y, dx, dy)
     local t = db.trail
     local p = GetParticle(nextParticle)
     nextParticle = nextParticle % MAX_PARTICLES + 1
@@ -446,7 +525,20 @@ local function SpawnParticle(x, y)
     else
         p.vx, p.vy = 0, 0
     end
-    p.spin, p.shade, p.sway, p.turn = nil, nil, nil, nil
+    p.spin, p.shade, p.sway, p.turn, p.to, p.big, p.amp, p.flip = nil, nil, nil, nil, nil, nil, nil, nil
+    if ts.own then                                       -- the 1.22 styles
+        p.big = 0.8 + random() * 0.35
+        if ts.rise then
+            p.vx, p.vy = (random() - 0.5) * 2 * (ts.spread or 0) + 0.01, ts.rise[1] + random() * (ts.rise[2] - ts.rise[1])
+        end
+        if ts.sway then p.sway, p.amp = random() * pi * 2, ts.sway end
+        if ts.tumble then p.turn = (random() - 0.5) * 2 * ts.tumble end
+        if ts.flutter then p.flip = random() * pi end
+        if ts.vary then
+            local v = ts.vary[random(#ts.vary)]
+            p.to, p.shade = v, v[4] + random() * (v[5] - v[4])
+        end
+    end
     if ts.snow then
         -- snow drifts down slowly, swaying side to side and turning gently
         p.vx, p.vy = (random() - 0.5) * 6 + 0.01, -(12 + random() * 16)
@@ -462,6 +554,7 @@ local function SpawnParticle(x, y)
     end
     if ts.spin then
         p.rot = random() * pi
+        if ts.aim and dx then p.rot = math.atan2(dy, dx) end
         Rotate(p.tex, p.rot)
     end
     p.tex:Show()
@@ -569,7 +662,7 @@ local function UpdateRing(self, x, y, elapsed, flare, boost)
         local gs = rsize / RING_FRACTION * grow
         if r.halo then
             Place(runeGlow, self, x, y, gs)
-            runeGlow:SetVertexColor(cr, cg, cb, r.haloAlpha * a * (1 + flare * 0.5))
+            runeGlow:SetVertexColor(cr, cg, cb, min(1, r.haloAlpha * a * (1 + flare * 0.5 + ns.HoverPop() * 1.5)))
             runeGlow:Show()
         else
             runeGlow:Hide()
@@ -612,7 +705,7 @@ local function UpdateRing(self, x, y, elapsed, flare, boost)
         end
         if r.halo then
             Place(halo, self, x, y, size)
-            halo:SetVertexColor(cr, cg, cb, r.haloAlpha * a * (1 + flare * 0.5))
+            halo:SetVertexColor(cr, cg, cb, min(1, r.haloAlpha * a * (1 + flare * 0.5 + ns.HoverPop() * 1.5)))
             halo:Show()
         else
             halo:Hide()
@@ -722,65 +815,134 @@ local function UpdateSword(self, x, y, scale, show)
 
     -- lightning trail from the ball
     if canLine and e.enabled and e.trail then
-        -- age out old points
-        local keep = 0
-        for i = 1, trailN do
-            if clock - trailT[i] < TRAIL_LIFE then
-                keep = keep + 1
-                trailX[keep], trailY[keep], trailT[keep] = trailX[i], trailY[i], trailT[i]
-            end
-        end
-        trailN = keep
-        -- add the ball's position when it has moved
-        if swordShown then
-            local lx, ly = trailX[trailN], trailY[trailN]
-            local step = max(3, 0.05 * S)
-            if trailN == 0 or (bx - lx) ^ 2 + (by - ly) ^ 2 >= step * step then
-                if trailN >= TRAIL_MAX then
-                    for i = 1, trailN - 1 do trailX[i], trailY[i], trailT[i] = trailX[i + 1], trailY[i + 1], trailT[i + 1] end
-                    trailN = trailN - 1
-                end
-                trailN = trailN + 1
-                trailX[trailN], trailY[trailN], trailT[trailN] = bx, by, clock
-            else
-                trailT[trailN] = clock                           -- keep the head alive while still
-            end
-        end
         local size = S > 0 and S or (e.length / SWORD_FRACTION / scale)
-        local J = 0.07 * size
-        if clock >= nextJitter then                              -- re-crackle
-            nextJitter = clock + 0.04
-            for i = 1, TRAIL_MAX do
-                jitX[i], jitY[i] = (random() - 0.5) * J, (random() - 0.5) * J
-                midX[i], midY[i] = (random() - 0.5) * J * 1.6, (random() - 0.5) * J * 1.6
-            end
+        swordBolt.Age(clock, 0.3)
+        if swordShown then swordBolt.Add(bx, by, clock, max(3, 0.05 * S), 20) end
+        swordBolt.Draw(clock, 0.3, size, lr, lg, lb, visAlpha, swordShown)
+    elseif swordBolt then
+        swordBolt.Clear()
+    end
+end
+
+-- The trail: particles dropped along the cursor's path, or lightning.
+local function SpawnTrail(self, t, ts, tx, ty, elapsed, show, looking)
+    if not (t.enabled and show and visAlpha > 0.05) then spawnX, spawnY = tx, ty return end
+    if ts.bolt and canLine then
+        spawnX, spawnY = tx, ty
+        if looking then                                  -- see below: something at the spot the cursor will come back to
+            trailBolt.Add(tx + (random() - 0.5) * 18, ty + (random() - 0.5) * 18, clock, 0)
+        else
+            trailBolt.Add(tx, ty, clock, max(4, t.size * 0.35))
         end
-        local gw, cw = max(3, 0.1 * size), max(1.2, 0.028 * size)
-        local n = 0
-        for i = trailN, 2, -1 do                                 -- newest to oldest
-            local fade = 1 - (clock - trailT[i - 1]) / TRAIL_LIFE
-            if fade > 0 then
-                local x1, y1 = trailX[i], trailY[i]
-                if i ~= trailN or not swordShown then x1, y1 = x1 + jitX[i], y1 + jitY[i] end
-                local x2, y2 = trailX[i - 1] + jitX[i - 1], trailY[i - 1] + jitY[i - 1]
-                local mx, my = (x1 + x2) / 2 + midX[i], (y1 + y2) / 2 + midY[i]
-                local a = fade * fade * visAlpha
-                n = n + 1; DrawSeg(n, x1, y1, mx, my, gw, cw, lr, lg, lb, a)
-                n = n + 1; DrawSeg(n, mx, my, x2, y2, gw, cw, lr, lg, lb, a)
-                -- the odd fork off a joint
-                if midX[i] > J * 0.62 then
-                    local fx, fy = mx + midY[i] * 2.2, my - midX[i] * 2.2
-                    n = n + 1; DrawSeg(n, mx, my, fx, fy, gw * 0.7, cw * 0.8, lr, lg, lb, a * 0.7)
+        return
+    end
+    local sx, sy = tx - spawnX, ty - spawnY
+    local d = sqrt(sx * sx + sy * sy)
+    local step = max(2, t.spacing)
+    if d > 400 then
+        spawnX, spawnY = tx, ty
+    elseif d >= step then
+        local n = min(floor(d / step), 14)
+        local ux, uy = sx / d, sy / d
+        for _ = 1, n do
+            spawnX, spawnY = spawnX + ux * step, spawnY + uy * step
+            SpawnParticle(spawnX, spawnY, ux, uy)
+        end
+        if floor(d / step) > n then spawnX, spawnY = tx, ty end
+    elseif looking then
+        -- turning the camera with "Hide while turning camera" off: the cursor
+        -- is frozen, so keep a gentle glow of trail at the spot it'll come back to
+        self.holdTimer = (self.holdTimer or 0) + elapsed
+        if self.holdTimer >= 0.12 then
+            self.holdTimer = 0
+            SpawnParticle(tx + (random() - 0.5) * 6, ty + (random() - 0.5) * 6)
+        end
+    end
+end
+
+function host.UpdateTrail(self, tx, ty, elapsed, show, looking)
+    local t = db.trail
+    local ts = ns.TRAIL_STYLES[t.style] or ns.TRAIL_STYLES[1]
+    local bolt = ts.bolt and canLine and t.enabled
+    if trailBolt then
+        if bolt then trailBolt.Age(clock, t.life) else trailBolt.Clear() end
+    end
+    SpawnTrail(self, t, ts, tx, ty, elapsed, show, looking)
+    if not t.enabled then return end
+
+    local tr, tg, tb
+    if t.matchRing then tr, tg, tb = RingColor() else tr, tg, tb = t.r, t.g, t.b end
+    local rainbow = t.rainbow
+    if ts.fullColour then tr, tg, tb, rainbow = 1, 1, 1, false end
+    if bolt then
+        if rainbow then tr, tg, tb = HSV(clock * 0.35, 0.6, 1) end
+        tr, tg, tb = ns.Tint(true, tr, tg, tb)
+        trailBolt.Draw(clock, t.life, t.size * 6, tr, tg, tb, t.alpha * visAlpha, not looking)
+        tr, tg, tb = 0, 0, 0                              -- any particles left from another style just run out
+    end
+    tr, tg, tb = ns.Tint(true, tr, tg, tb)
+    for i = 1, MAX_PARTICLES do
+        local p = particles[i]
+        if p and p.active then
+            p.age = p.age + elapsed
+            local k = p.age / p.life
+            if k >= 1 or bolt then
+                p.active = false
+                p.tex:Hide()
+            else
+                local fade = (1 - k)
+                local s = t.size * (t.shrink and (1 - 0.75 * k) or 1)
+                local a = fade * fade
+                if p.big then
+                    s = s * p.big * (ts.scale or 1)
+                    if ts.linger then a = 1 - k * k end
+                    if ts.grow then
+                        s = t.size * p.big * (ts.scale or 1) * (0.6 + ts.grow * k)
+                        a = sin(pi * min(1, k * 0.8 + 0.2)) * (ts.alpha or 1)
+                    end
+                    if ts.glint then a = a * (0.65 + 0.35 * sin(p.age * 9 + p.rot)) end
+                elseif p.shade then
+                    a = fade
+                end
+                if p.vx ~= 0 or p.vy ~= 0 then
+                    p.x = p.x + p.vx * elapsed
+                    p.y = p.y + p.vy * elapsed
+                end
+                if p.sway then p.x = p.x + cos(p.age * 2.4 + p.sway) * (p.amp or 14) * elapsed end
+                local tex = p.tex
+                tex:ClearAllPoints()
+                tex:SetPoint("CENTER", self, "BOTTOMLEFT", p.x, p.y)
+                if p.spin then                       -- confetti
+                    p.rot, p.flip = p.rot + p.spin * elapsed, p.flip + 7 * elapsed
+                    Rotate(tex, p.rot)
+                    tex:SetSize(s, s * (0.3 + 0.7 * abs(cos(p.flip))))
+                elseif p.turn then                   -- snow, and most of the class looks' trails
+                    p.rot = p.rot + p.turn * elapsed
+                    Rotate(tex, p.rot)
+                    if p.flip then
+                        p.flip = p.flip + 2.6 * elapsed
+                        tex:SetSize(s * (0.5 + 0.5 * abs(cos(p.flip))), s)
+                    else
+                        tex:SetSize(s, s)
+                    end
+                else
+                    tex:SetSize(s, s)
+                end
+                a = a * t.alpha * visAlpha
+                if rainbow then
+                    local cr, cg, cb = ns.Tint(true, HSV(p.hue, 0.6, 1))
+                    tex:SetVertexColor(cr, cg, cb, a)
+                elseif p.shade then
+                    local w, to = p.shade, p.to
+                    local wr, wg, wb = 1, 1, 1
+                    if to then wr, wg, wb = ns.Tint(true, to[1], to[2], to[3]) end
+                    tex:SetVertexColor(tr + (wr - tr) * w, tg + (wg - tg) * w, tb + (wb - tb) * w, a)
+                else
+                    tex:SetVertexColor(tr, tg, tb, a)
                 end
             end
         end
-        if n > lineCount then lineCount = n end
-        HideLinesFrom(n + 1)
-    elseif lineCount > 0 then
-        trailN = 0
-        HideLinesFrom(1)
     end
-
 end
 
 host:SetScript("OnUpdate", function(self, elapsed)
@@ -848,88 +1010,11 @@ host:SetScript("OnUpdate", function(self, elapsed)
     if ns.UpdateReactions then ns.UpdateReactions(self, rx, ry, elapsed, show, visAlpha) end
     UpdateRing(self, rx, ry, elapsed, flare, boost)
 
-    -- trail: spawn
+    -- trail
     local t = db.trail
     local tx, ty = rx, ry
     if not t.followRing then tx, ty = x + t.offsetX / scale, y - t.offsetY / scale end
-    if t.enabled and show and visAlpha > 0.05 then
-        local sx, sy = tx - spawnX, ty - spawnY
-        local d = sqrt(sx * sx + sy * sy)
-        local step = max(2, t.spacing)
-        if d > 400 then
-            spawnX, spawnY = tx, ty
-        elseif d >= step then
-            local n = min(floor(d / step), 14)
-            local ux, uy = sx / d, sy / d
-            for _ = 1, n do
-                spawnX, spawnY = spawnX + ux * step, spawnY + uy * step
-                SpawnParticle(spawnX, spawnY)
-            end
-            if floor(d / step) > n then spawnX, spawnY = tx, ty end
-        elseif looking then
-            -- turning the camera with "Hide while turning camera" off: the cursor
-            -- is frozen, so keep a gentle glow of trail at the spot it'll come back to
-            self.holdTimer = (self.holdTimer or 0) + elapsed
-            if self.holdTimer >= 0.12 then
-                self.holdTimer = 0
-                SpawnParticle(tx + (math.random() - 0.5) * 6, ty + (math.random() - 0.5) * 6)
-            end
-        end
-    else
-        spawnX, spawnY = tx, ty
-    end
-
-    -- trail: animate
-    if t.enabled then
-        local tr, tg, tb
-        if t.matchRing then tr, tg, tb = RingColor() else tr, tg, tb = t.r, t.g, t.b end
-        local rainbow = t.rainbow
-        local ts = ns.TRAIL_STYLES[t.style]
-        if ts and ts.fullColour then tr, tg, tb, rainbow = 1, 1, 1, false end
-        tr, tg, tb = ns.Tint(true, tr, tg, tb)
-        for i = 1, MAX_PARTICLES do
-            local p = particles[i]
-            if p and p.active then
-                p.age = p.age + elapsed
-                local k = p.age / p.life
-                if k >= 1 then
-                    p.active = false
-                    p.tex:Hide()
-                else
-                    local fade = (1 - k)
-                    local s = t.size * (t.shrink and (1 - 0.75 * k) or 1)
-                    if p.vx ~= 0 or p.vy ~= 0 then
-                        p.x = p.x + p.vx * elapsed
-                        p.y = p.y + p.vy * elapsed
-                    end
-                    if p.sway then p.x = p.x + cos(p.age * 2.4 + p.sway) * 14 * elapsed end
-                    local tex = p.tex
-                    tex:ClearAllPoints()
-                    tex:SetPoint("CENTER", self, "BOTTOMLEFT", p.x, p.y)
-                    if p.spin then                       -- confetti
-                        p.rot, p.flip = p.rot + p.spin * elapsed, p.flip + 7 * elapsed
-                        Rotate(tex, p.rot)
-                        tex:SetSize(s, s * (0.3 + 0.7 * abs(cos(p.flip))))
-                    elseif p.turn then                   -- snow
-                        p.rot = p.rot + p.turn * elapsed
-                        Rotate(tex, p.rot)
-                        tex:SetSize(s, s)
-                    else
-                        tex:SetSize(s, s)
-                    end
-                    if rainbow then
-                        local cr, cg, cb = ns.Tint(true, HSV(p.hue, 0.6, 1))
-                        tex:SetVertexColor(cr, cg, cb, t.alpha * fade * fade * visAlpha)
-                    elseif p.shade then
-                        local w = p.shade
-                        tex:SetVertexColor(tr + (1 - tr) * w, tg + (1 - tg) * w, tb + (1 - tb) * w, t.alpha * fade * visAlpha)
-                    else
-                        tex:SetVertexColor(tr, tg, tb, t.alpha * fade * fade * visAlpha)
-                    end
-                end
-            end
-        end
-    end
+    self.UpdateTrail(self, tx, ty, elapsed, show, looking)
 
     -- sonar, fireworks and the GCD and swing rings centre on the ring
     UpdateExtras(self, rx, ry, elapsed, show, shaking, boost, flare)
@@ -1041,10 +1126,11 @@ local function LookKeys()
     return lookKeys
 end
 
-function ns.ApplyPreset(i)
+-- quiet: Lumen's doing it, not the player, so there's nothing to undo
+function ns.ApplyPreset(i, quiet)
     local p = ns.PRESETS[i]
     if not p then return end
-    local change = ns.BeginChange()
+    local change = not quiet and ns.BeginChange()
     ns.DropRolledTimers()
     if p.winter then ns.BeforeWinterLook() end
     for sec, keys in pairs(LookKeys()) do
@@ -1063,7 +1149,7 @@ function ns.ApplyPreset(i)
     end
     ns.ApplySettings()
     if p.winter then ns.AfterWinterLook() end
-    ns.EndChange(change)
+    if change then ns.EndChange(change) end
     if type(LumenDB.wearing) ~= "table" then LumenDB.wearing = {} end
     LumenDB.wearing[ns.CurrentProfile()] = { look = i, code = ns.EncodeLook("x") }
 end
@@ -1169,8 +1255,10 @@ function ns.SetProfile(name)
     local p = LumenDB.profiles[name]
     if type(p) ~= "table" then return false end
     CopyDefaults(ns.defaults, p)
+    if ns.KeepClassLook then ns.KeepClassLook() end
     LumenCharDB.profileName = name
     SetActive(p)
+    if ns.MatchClass then ns.MatchClass() end
     return true
 end
 
@@ -1183,6 +1271,7 @@ function ns.NewProfile(name, copyCurrent)
     local p = copyCurrent and DeepCopy(db) or {}
     CopyDefaults(ns.defaults, p)
     LumenDB.profiles[name] = p
+    if copyCurrent and ns.CopyClassLook then ns.CopyClassLook(name) end
     ns.SetProfile(name)
     return true
 end
@@ -1195,6 +1284,7 @@ function ns.DeleteProfile(name)
     if type(s) == "table" and type(s.saved) == "table" then s.saved[name] = nil end
     if type(LumenDB.wearing) == "table" then LumenDB.wearing[name] = nil end
     if type(LumenDB.rolled) == "table" then LumenDB.rolled[name] = nil end
+    if ns.ForgetClassLook then ns.ForgetClassLook(name) end
     if type(LumenDB.undo) == "table" then
         for i = #LumenDB.undo, 1, -1 do
             if LumenDB.undo[i].profile == name then table.remove(LumenDB.undo, i) end
@@ -1347,7 +1437,7 @@ local function Seasonal()
     end
     return s
 end
-local function WearingFestive()
+function ns.WearingFestive()
     local st = ns.RING_STYLES[db.ring.style]
     return st and st.snowy and true or false
 end
@@ -1357,7 +1447,7 @@ local function OwnLook() return { look = ns.CurrentLook(), sword = db.sword.enab
 function ns.BeforeWinterLook()
     local saved = Seasonal().saved
     local name = ns.CurrentProfile()
-    if saved[name] and not WearingFestive() then saved[name] = OwnLook() end    -- you'd moved on to something else since
+    if saved[name] and not ns.WearingFestive() then saved[name] = OwnLook() end    -- you'd moved on to something else since
 end
 function ns.AfterWinterLook()
     local e = Seasonal().saved[ns.CurrentProfile()]
@@ -1400,7 +1490,7 @@ function ns.EndWinterVeil()
     if e.code and ns.EncodeLook("x") == e.code then
         saved[name] = nil
         PutBack()
-    elseif WearingFestive() then
+    elseif ns.WearingFestive() then
         ns.QueueNotice(function()
             ns.ShowNotice("Winter Veil's over",
                 "You've adjusted your festive look, so Lumen left it on. Do you want your own look back, or to keep this one?",
@@ -1412,7 +1502,27 @@ function ns.EndWinterVeil()
     end
 end
 
+-- 1.21 added the Reactions page, all switched off, so tell people who already
+-- had Lumen: once per account, and never to someone who's found it already.
+-- /lumen news shows it again.
+function ns.ShowReactionsNews()
+    ns.ShowNotice("Your ring can react now",
+        "It can grow and change colour over enemies and friends, and show you where your cursor is while you hold "
+        .. "Shift, Ctrl or Alt. It's all off until you switch it on.",
+        "Show me", function() ns.OpenTab("Reactions") end,
+        function() LumenDB.notices.reactions = true end, nil, nil, "Close")
+end
+local function UsesReactions()
+    for _, p in pairs(LumenDB.profiles) do
+        local h, k = p.hover, p.keys
+        if h and (h.grow or h.colour) or k and k.enabled then return true end
+    end
+    return false
+end
+
+local noticeQueued                                       -- only one message per login: they share a box
 function ns.QueueNotice(fn)
+    noticeQueued = true
     C_Timer.After(2, function()
         if InCombatLockdown() then
             pendingNotice = fn
@@ -1450,12 +1560,18 @@ loader:SetScript("OnEvent", function(self, event, name)
         if not LumenDB.notices.founders and ns.FoundersWindowOpen() then
             ns.QueueNotice(ns.ShowFounders)
         end
+        if ns.MatchClass then ns.MatchClass() end        -- before Winter Veil, which looks at what you're wearing
         local wv = ns.WinterVeilYear()
         local s = type(LumenDB.seasonal) == "table" and LumenDB.seasonal or nil
         if wv and not (s and s.offered == wv) then
             ns.QueueNotice(ns.ShowWinterVeil)
         elseif not wv then
             ns.EndWinterVeil()
+        end
+        if ns.freshInstall or UsesReactions() then
+            LumenDB.notices.reactions = true
+        elseif not LumenDB.notices.reactions and not noticeQueued and ns.BuildPings then
+            ns.QueueNotice(ns.ShowReactionsNews)
         end
         self:UnregisterEvent("PLAYER_LOGIN")
         return
@@ -1581,6 +1697,8 @@ SlashCmdList.LUMEN = function(msg)
         ns.ShowReport()
     elseif msg == "window" then
         ns.ToggleWindow()
+    elseif msg == "news" then
+        ns.ShowReactionsNews()
     elseif msg == "thanks" then
         ns.ShowFounders()
     elseif msg == "help" then

@@ -4,6 +4,8 @@ from PIL import Image,ImageDraw,ImageFont,ImageChops
 from lupa import lua51 as L
 o.ft=ImageFont.truetype(o.f,120,layout_engine=ImageFont.Layout.BASIC)
 Z=2; TC={}
+LINE=None          # tools/screenshots.py sets these: where a line of text sits, and its own pointer
+POINT=None
 def tex(p):
     n=p.replace('\\','/').split('/')[-1]
     if n not in TC:
@@ -33,7 +35,10 @@ def draw(rt,root,bg=(40,34,28)):
     for t in its:
         l,r,top,b=(t.l-X0)*Z,(t.r-X0)*Z,(Y1-t.t)*Z,(Y1-t.b)*Z
         lay=None
-        if t.kind=='FontString':
+        if t.kind=='Line':
+            v=t.vc; lay=Image.new('RGBA',(W,H)); d=ImageDraw.Draw(lay)
+            for q in (1,.7,.45): d.line((l,b,r,top),fill=tuple(int(max(0,min(1,v[i]))*255) for i in (1,2,3))+(int(255*max(0,min(1,(v[4] or 1)))*(1.15-q)),),width=max(1,round(t.th*Z*q)))
+        elif t.kind=='FontString':
             if not t.text: continue
             ls=wraplines(t.text,t.fs,(t.r-t.l) if t.wrap else 1e9) if t.wrap else t.text.split('\n')
             c=t.col or {1:1,2:1,3:1,4:1}; f=fnt(t.fs); lay=Image.new('RGBA',(W,H)); d=ImageDraw.Draw(lay); y=(top+b)/2-len(ls)*t.fs*1.2*Z/2
@@ -43,7 +48,7 @@ def draw(rt,root,bg=(40,34,28)):
                 for part in re.split(r'(\|c[0-9a-fA-F]{8}|\|r)',s):
                     if part.startswith('|c'): cc=[int(part[4+2*i:6+2*i],16)/255 for i in range(3)]; col=cc; continue
                     if part=='|r': col=[c[1],c[2],c[3]]; continue
-                    d.text((x,y+t.fs*.1*Z),part,font=f,fill=tuple(int(v*255) for v in col)+(int(255*t.a*(c[4] or 1)),)); x+=f.getlength(part)
+                    d.text((x,y+t.fs*(LINE or .1)*Z),part,font=f,anchor='ls' if LINE else 'la',fill=tuple(int(v*255) for v in col)+(int(255*t.a*(c[4] or 1)),)); x+=f.getlength(part)
                 y+=t.fs*1.2*Z
         else:
             w,h=round(r-l),round(b-top)
@@ -59,11 +64,18 @@ def draw(rt,root,bg=(40,34,28)):
                 if src is None:
                     if 'WHITE8X8' in (t.tex or ''): src=Image.new('RGBA',(1,1),(255,)*4)
                     elif 'Point' in (t.tex or ''): 
+                        if POINT: POINT(im,l,top,w,h); continue
                         lay=Image.new('RGBA',(W,H)); ImageDraw.Draw(lay).polygon([(l+x*w/16,top+y*h/16) for x,y in((1,1),(1,13),(4,10),(6,15),(8,14),(6,9),(10,9))],fill=(241,234,214,255),outline=(20,18,14,255)); im.alpha_composite(lay); continue
                     else: continue
-            if t.tc: c=t.tc; src=src.crop((int(c[1]*src.width),int(c[3]*src.height),max(1,int(c[2]*src.width)),max(1,int(c[4]*src.height))))
+            if t.tc:
+                c=t.tc; x0,x1,y0,y1=c[1],c[2],c[3],c[4]
+                src=src.crop((int(min(x0,x1)*src.width),int(min(y0,y1)*src.height),max(1,int(max(x0,x1)*src.width)),max(1,int(max(y0,y1)*src.height))))
+                if x0>x1: src=src.transpose(Image.FLIP_LEFT_RIGHT)
+                if y0>y1: src=src.transpose(Image.FLIP_TOP_BOTTOM)
             if w>4000 or h>4000: continue
-            if t.turn: src=src.transpose(Image.TRANSPOSE)
+            if t.turn:                                           # corners in any order: rotated by its texcoords
+                c=[t.turn[i] for i in range(1,9)]; sw,sh=src.size
+                src=src.transform((w,h),Image.AFFINE,((c[4]-c[0])*sw/w,(c[2]-c[0])*sw/h,c[0]*sw,(c[5]-c[1])*sh/w,(c[3]-c[1])*sh/h,c[1]*sh),Image.BICUBIC)
             src=src.resize((w,h),Image.LANCZOS if src.width>1 else 0)
             if t.rot: src=src.rotate(math.degrees(t.rot),Image.BICUBIC)
             v=[vc[1],vc[2],vc[3],vc[4] if vc[4] is not None else 1] if vc else [1,1,1,1]

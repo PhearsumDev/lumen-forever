@@ -721,6 +721,7 @@ local function BuildStage(page, editing, react)
     for i = 1, 5 do pwPips[i] = New("ARTWORK", 2); pwGlow[i] = New("ARTWORK", 1, "p_glow", "ADD") end
     local dots = {}
     for i = 1, 24 do dots[i] = New("BORDER", 2) end
+    local bolt = ns.canLine and ns.NewBolt(art, "BORDER", 2)
     local ping = New("BORDER", 3, "ring_soft")
     local sparks = {}
     for i = 1, 24 do sparks[i] = New("OVERLAY", 1, "p_glow", "ADD") end
@@ -795,33 +796,80 @@ local function BuildStage(page, editing, react)
         radii.ring = rsize / 2
     end
 
+    -- The trail as it'd look just after the cursor swept up and to the left.
+    local function HideTrail()
+        for _, d in ipairs(dots) do d:Hide() end
+        if bolt then bolt.Clear() end
+    end
     local function DrawTrail(D, sc, a)
         local t = D.trail
         local ts = ns.TRAIL_STYLES[t.style] or ns.TRAIL_STYLES[1]
         local now = GetTime()
-        local n = max(4, min(#dots, floor(t.life * 260 / t.spacing + 0.5)))
         local ox, oy = 0, 0
         if not t.followRing then ox, oy = (t.offsetX - D.ring.offsetX) * sc, -(t.offsetY - D.ring.offsetY) * sc end
+        if ts.bolt and bolt then
+            local r, g, b
+            if t.rainbow then r, g, b = ns.HSV(now * 0.35, 0.6, 1) else r, g, b = Own(t) end
+            r, g, b = ns.Tint(true, r, g, b)
+            local cx, cy = LW / 2 + D.ring.offsetX * sc + ox, LW / 2 - D.ring.offsetY * sc + oy
+            local n = max(4, min(12, floor(t.life * 16 + 0.5)))
+            bolt.n = 0
+            for i = n, 1, -1 do                                -- oldest first; age stands in for distance
+                local d = (i - 1) * 19
+                bolt.Add(cx + d * 0.78, cy - d * 0.63, now - (i - 1) / n * 0.8, 0)
+            end
+            bolt.Draw(now, 1, t.size * sc * 2.6, r, g, b, t.alpha * a, true)
+            for _, d in ipairs(dots) do d:Hide() end
+            return
+        end
+        if bolt then bolt.Clear() end
+        local n = max(4, min(#dots, floor(t.life * 260 / t.spacing + 0.5)))
         for i, dot in ipairs(dots) do
             if i <= n then
                 local k = (i - 1) / n
-                local d = 6 + i * t.spacing * sc * 0.6
+                local step = t.spacing * sc * 0.6
+                if ts.own then step = min(step, 26) end             -- up this close, only a couple would fit
+                local d = 6 + i * step
                 local x, y = d * 0.78, -d * 0.63
+                local rot, wide = ts.spin and (i * 0.7 + now * 0.4) or 0, 1
                 if t.drift then x = x + sin(now * 1.3 + i * 2.4) * 9 * k; y = y + k * 14 end
                 if ts.snow then x = x + sin(now * 1.5 + i) * 5 * k; y = y - k * 18 end
                 if ts.confetti then x = x + sin(i * 5.1) * 9 * k; y = y - k * 20 end
+                local sz = t.size * sc * 0.62 * (t.shrink and 1 - 0.75 * k or 1)
+                local al = (1 - k) * (1 - k * 0.4)
+                if ts.own then
+                    if ts.rise then y = y + (ts.rise[1] + ts.rise[2]) / 2 * t.life * k * sc * 0.6 end
+                    x = x + sin(i * 5.1) * (ts.spread or 0) * t.life * k * sc * 0.6
+                    if ts.sway then x = x + sin(now * 1.4 + i * 2.1) * 7 * k end
+                    if ts.aim then rot = 2.462 end                 -- up and to the left
+                    if ts.flutter then x, y = x + sin(i * 2.7) * 13, y + cos(i * 2.7) * 13; wide = 0.5 + 0.5 * abs(cos(now * 0.9 + i * 1.7)) end
+                    sz = sz * (ts.scale or 1)
+                    if ts.linger then al = 1 - k * k end
+                    if ts.grow then
+                        sz = t.size * sc * 0.62 * (ts.scale or 1) * (0.6 + ts.grow * k)
+                        al = sin(pi * min(1, k * 0.8 + 0.2)) * (ts.alpha or 1)
+                    end
+                    if ts.glint then al = al * (0.65 + 0.35 * sin(now * 5 + i * 1.9)) end
+                end
                 local r, g, b
                 if ts.fullColour then r, g, b = 1, 1, 1
                 elseif t.rainbow then r, g, b = ns.HSV(now * 0.35 - i * 0.04, 0.6, 1)
-                else r, g, b = Own(t) end
+                else
+                    r, g, b = Own(t)
+                    if ts.vary then
+                        local v = ts.vary[(i * 3) % #ts.vary + 1]
+                        local w = v[4] + (v[5] - v[4]) * ((i * 7) % 5) / 4
+                        r, g, b = r + (v[1] - r) * w, g + (v[2] - g) * w, b + (v[3] - b) * w
+                    end
+                end
                 r, g, b = ns.Tint(true, r, g, b)
-                local sz = max(3, t.size * sc * 0.62 * (t.shrink and 1 - 0.75 * k or 1))
+                sz = max(3, sz)
                 dot:SetTexture(MEDIA .. ts.tex)
                 dot:SetBlendMode(t.additive and "ADD" or "BLEND")
-                dot:SetSize(sz, sz)
+                dot:SetSize(sz * wide, sz)
                 dot:ClearAllPoints(); dot:SetPoint("CENTER", hub, "CENTER", ox + x, oy + y)
-                Rotate(dot, ts.spin and (i * 0.7 + now * 0.4) or 0)
-                dot:SetVertexColor(r, g, b, t.alpha * (1 - k) * (1 - k * 0.4) * a)
+                Rotate(dot, rot)
+                dot:SetVertexColor(r, g, b, t.alpha * al * a)
                 dot:Show()
             else
                 dot:Hide()
@@ -1071,7 +1119,7 @@ local function BuildStage(page, editing, react)
 
         -- to scale: as big as fits
         local outer = max(20, lit.ring and D.ring.size or 0, lit.gcd and ns.GCDDiameter(D) or 0, lit.swing and ns.SwingDiameter(D) or 0,
-            lit.power and ns.PowerRadius(D) * 2 + 12 or 0, lit.sonar and D.sonar.size or 0)
+            lit.power and ns.PowerRadius(D) * 2 + 12 or 0, lit.sonar and (editing and D.sonar.size or min(D.sonar.size, D.ring.size * 2.2)) or 0)
         if lit.sword then outer = max(outer, (D.sword.length + max(abs(D.sword.right), abs(D.sword.down))) * 1.35) end
         local sc = min(4, 262 / outer)
         if react then sc = min(2.4, 215 / (outer * (1 + D.hover.by / 100))) end        -- room to grow, and for the pings
@@ -1086,7 +1134,7 @@ local function BuildStage(page, editing, react)
         if react then
             rx, rcaption = react(now, elapsed)
             st.flare = rx.shake
-            ns.SetHover(1 + rx.grow * D.hover.by / 100, rx.tint, rx.r, rx.g, rx.b, D.hover.trail)
+            ns.SetHover(1 + rx.grow * D.hover.by / 100, rx.tint, rx.r, rx.g, rx.b, D.hover.trail, rx.pop)
         end
 
         local tighten = 1
@@ -1094,7 +1142,7 @@ local function BuildStage(page, editing, react)
         st.caption = pl and CAPTION[pl.kind] or nil
         if pl and pl.kind == "gcd" and ns.GCDOnReticle(D) then tighten = 1 + 0.45 * (1 - pl.at / 1.5) end
         if lit.ring then DrawRing(D, sc, lit.ring, elapsed, tighten) else HideSet(ringTex, ringHalo, ringShadow) end
-        if lit.trail then DrawTrail(D, sc, lit.trail) else HideSet(dots) end
+        if lit.trail then DrawTrail(D, sc, lit.trail) else HideTrail() end
         if lit.gcd then DrawGCD(D, sc, lit.gcd, pl, now) else HideSet(gcdTrack, gcdFull); if cd then cd:Hide() end end
         if lit.swing then DrawSwing(D, sc, lit.swing, Cycle("swing"), now) else HideSet(swTrack, swL, swR, swGlowL, swGlowR) end
         if lit.power then DrawPower(D, sc, lit.power, Cycle("power")) else HideSet(pwTrack, pwFill, pwPips, pwGlow) end
@@ -1174,7 +1222,7 @@ end
 local PANELS = {}
 function PANELS.ring(p)
     local r = function() return db().ring end
-    StyleGrid(p, ns.RING_STYLES, 6, function() return r().style end, function(v) r().style = v end, ns.RingColor, 37)
+    StyleGrid(p, ns.RING_STYLES, 7, function() return r().style end, function(v) r().style = v end, ns.RingColor, 33)
     SliderRow(p, "Size", 16, 140, 1, function() return r().size end, function(v) r().size = v end, Px)
     SliderRow(p, "Opacity", 0.1, 1, 0.05, function() return r().alpha end, function(v) r().alpha = v end, Pct)
     Heading(p, "Colour")
@@ -1231,19 +1279,20 @@ end
 
 function PANELS.trail(p)
     local t = function() return db().trail end
-    StyleGrid(p, ns.TRAIL_STYLES, 5, function() return t().style end, function(v) t().style = v end, PART.trail.colour, 26)
+    StyleGrid(p, ns.TRAIL_STYLES, 6, function() return t().style end, function(v) t().style = v end, PART.trail.colour, 26)
     SliderRow(p, "Size", 4, 48, 1, function() return t().size end, function(v) t().size = v end, Px)
     SliderRow(p, "Length", 0.1, 1.5, 0.05, function() return t().life end, function(v) t().life = v end,
         function(v) return string.format("%.2fs", v) end, "How long each particle lingers before fading out.")
+    local loose = function() return not (ns.TRAIL_STYLES[t().style] or {}).bolt end          -- lightning is one piece
     SliderRow(p, "Spacing", 2, 30, 1, function() return t().spacing end, function(v) t().spacing = v end, Px,
-        "Distance between particles. Lower is a smooth ribbon, higher is a dotted path.")
+        "Distance between particles. Lower is a smooth ribbon, higher is a dotted path.", loose)
     SliderRow(p, "Opacity", 0.1, 1, 0.05, function() return t().alpha end, function(v) t().alpha = v end, Pct)
     ColourRow(p, "Colour", { get = t, rainbow = true })
     Heading(p, "Motion")
-    SwitchRow(p, "Shrink as it fades", function() return t().shrink end, function(v) t().shrink = v end)
-    SwitchRow(p, "Drift", function() return t().drift end, function(v) t().drift = v end, "Particles float away like embers.")
+    SwitchRow(p, "Shrink as it fades", function() return t().shrink end, function(v) t().shrink = v end, nil, loose)
+    SwitchRow(p, "Drift", function() return t().drift end, function(v) t().drift = v end, "Particles float away like embers.", loose)
     SwitchRow(p, "Additive glow", function() return t().additive end, function(v) t().additive = v end,
-        "Brightens what's underneath. Turn off for solid particles (hearts look best off).")
+        "Brightens what's underneath. Turn off for solid particles (hearts look best off).", loose)
     ResetOffsets(Heading(p, "Position"), "trail")
     SwitchRow(p, "Follow the ring", function() return t().followRing end, function(v) t().followRing = v end,
         "The trail starts wherever your ring is, including its X and Y offset. Switch off to place the trail yourself.")
@@ -1667,26 +1716,103 @@ local function BuildLooks(page)
     about.lumenFitH = 56
     about:SetText("A look changes your ring, trail, sonar and fireworks. Surprise me colours your timers to match, too. Your ring stays where you put it.")
 
-    local cw, ch, gap = (RW - 6) / 2, 58, 6
-    local cards = {}
-    for i, p in ipairs(ns.PRESETS) do
+    local function Gold(y, text)
+        local fs = Text(page, 12, C.gold, "LEFT"); fs:SetPoint("TOPLEFT", page, "TOPLEFT", RX, y); fs:SetText(text)
+    end
+    local function Put(i)                                -- wear a ready-made look
+        ns.ClearRolled()
+        ns.ApplyPreset(i)
+        Sound(true)
+        Refresh()
+        ns.Print("look applied: |cffffffff" .. ns.PRESETS[i].name .. "|r")
+    end
+
+    local function ClassCard()
+        -- one card for the class looks: your own class's to begin with, and a dot for each of the others
+        Gold(-TOP + 2, "Class looks")
+        local how = OneLine(Text(page, 11, C.dim, "RIGHT")); how:SetPoint("TOPRIGHT", page, "TOPLEFT", RX + RW, -TOP + 1)
+        how.lumenFitW = 170; how:SetText("click a colour to try it")
+        local cc = CreateFrame("Button", nil, page)
+        cc:SetSize(RW, 88)
+        cc:SetPoint("TOPLEFT", page, "TOPLEFT", RX, -TOP - 17)
+        local cbg = Fill(cc, C.card); cbg:SetAllPoints()
+        Border(cc)
+        local cwell = Fill(cc, C.well, "BORDER"); cwell:SetSize(74, 74); cwell:SetPoint("LEFT", 7, 0)
+        local cicon = cc:CreateTexture(nil, "ARTWORK"); cicon:SetPoint("CENTER", cwell)
+        local csub = cc:CreateTexture(nil, "OVERLAY"); csub:SetSize(22, 22); csub:SetPoint("BOTTOMRIGHT", cwell, "BOTTOMRIGHT", -2, 2)
+        local cname = OneLine(Text(cc, 14, C.text, "LEFT")); cname:SetPoint("TOPLEFT", 91, -11); cname.lumenFitW = 110
+        local yours = OneLine(Text(cc, 11, C.gold, "RIGHT")); yours:SetPoint("TOPRIGHT", -9, -12); yours.lumenFitW = 74; yours:SetText("Your class")
+        local cline = OneLine(Text(cc, 11, C.dim, "LEFT")); cline:SetPoint("TOPLEFT", 91, -31); cline.lumenFitW = 180
+        local picked                                       -- the one you clicked, or are wearing; until then, your own class's
+        local function Shown() return picked or ns.MyClassLook() or ns.CLASS_LOOKS[1] end
+        cc:SetScript("OnEnter", function() cbg:SetColorTexture(unpack(C.cardHi)) end)
+        cc:SetScript("OnLeave", function() cbg:SetColorTexture(unpack(cc.on and C.cardHi or C.card)) end)
+        cc:SetScript("OnClick", function() Put(Shown()) end)
+        cc.dots = {}
+        for n, i in ipairs(ns.CLASS_LOOKS) do
+            local p = ns.PRESETS[i]
+            local b = CreateFrame("Button", nil, cc)
+            b:SetSize(20, 20)
+            b:SetPoint("BOTTOMLEFT", 88 + (n - 1) * 21, 8)
+            local ring = b:CreateTexture(nil, "BACKGROUND"); ring:SetTexture(MEDIA .. "ui_knob"); ring:SetAllPoints()
+            local well = b:CreateTexture(nil, "BORDER"); well:SetTexture(MEDIA .. "ui_knob"); well:SetPoint("CENTER"); well:SetSize(17, 17)
+            well:SetVertexColor(C.card[1], C.card[2], C.card[3], 1)
+            local dot = b:CreateTexture(nil, "ARTWORK"); dot:SetTexture(MEDIA .. "ui_knob"); dot:SetPoint("CENTER"); dot:SetSize(13, 13)
+            local mark = Fill(b, C.gold); mark:SetSize(11, 2); mark:SetPoint("TOP", b, "BOTTOM", 0, 1)      -- under your own class's
+            local r, g, bb = ns.ClassDot(p.class); dot:SetVertexColor(r, g, bb, 1)
+            b:SetScript("OnEnter", function() if Shown() ~= i then ring:SetVertexColor(1, 1, 1, 0.4) end end)
+            b:SetScript("OnLeave", function() ring:SetVertexColor(1, 1, 1, Shown() == i and 1 or 0) end)
+            b:SetScript("OnClick", function() picked = i; Put(i) end)
+            Tooltip(b, p.name, p.desc)
+            table.insert(refreshers, function() ring:SetVertexColor(1, 1, 1, Shown() == i and 1 or 0); mark:SetShown(ns.MyClassLook() == i) end)
+            cc.dots[n] = b
+        end
+        page.classCard = cc
+        table.insert(refreshers, function()
+            local cur = ns.WearingLook()
+            if cur and ns.PRESETS[cur].class then picked = cur end
+            local shown = Shown()
+            yours:SetShown(shown == ns.MyClassLook())
+            local p = ns.PRESETS[shown]
+            local style, trail = ns.RING_STYLES[p.ring.style], ns.TRAIL_STYLES[p.trail.style]
+            local size = 56 * TexScale(style)
+            cicon:SetTexture(MEDIA .. style.tex); cicon:SetSize(size, size); cicon:SetVertexColor(p.color[1], p.color[2], p.color[3], 1)
+            csub:SetTexture(MEDIA .. trail.tex); csub:SetBlendMode(p.trail.additive and "ADD" or "BLEND")
+            csub:SetVertexColor(p.trail.r, p.trail.g, p.trail.b, 1)
+            cname:SetText(p.name); cline:SetText(p.desc)
+            cc.on = cur == shown
+            cbg:SetColorTexture(unpack(cc.on and C.cardHi or C.card))
+            if cc.on then cc:SetBorderColor(C.accent[1], C.accent[2], C.accent[3], 1) else cc:SetBorderColor(unpack(C.line)) end
+        end)
+        local match = NewPanel(page, RX, -TOP - 110, RW)
+        SwitchRow(match, "Match my class", ns.MatchingClass, function(v) ns.ClearRolled(); ns.SetMatchClass(v) end,
+            "Gives each class its own look, starting with the one above. Change it however you like: Lumen remembers one for each class, "
+            .. "on all your characters. Switch it off and your own look comes back.")
+    end
+    if ns.CLASS_LOOKS then ClassCard() end                 -- (not there yet if Lumen was updated without restarting the game)
+
+    Gold(-TOP - 144, "More looks")
+    local cw, ch, gap = (RW - 6) / 2, 45, 6
+    local cards, n = {}, 0
+    for i, p in ipairs(ns.PRESETS) do if not p.class then
+        n = n + 1
         local b = CreateFrame("Button", nil, page)
         b:SetSize(cw, ch)
-        b:SetPoint("TOPLEFT", page, "TOPLEFT", RX + ((i - 1) % 2) * (cw + gap), -TOP - floor((i - 1) / 2) * (ch + gap))
+        b:SetPoint("TOPLEFT", page, "TOPLEFT", RX + ((n - 1) % 2) * (cw + gap), -TOP - 162 - floor((n - 1) / 2) * (ch + 4))
         local bg = Fill(b, C.card); bg:SetAllPoints()
         Border(b)
-        local well = Fill(b, C.well, "ARTWORK"); well:SetSize(44, 44); well:SetPoint("LEFT", 7, 0)
+        local well = Fill(b, C.well, "ARTWORK"); well:SetSize(36, 36); well:SetPoint("LEFT", 7, 0)
         local icon = b:CreateTexture(nil, "OVERLAY")
-        icon:SetTexture(MEDIA .. (p.icon or ns.RING_STYLES[p.ring.style].tex)); icon:SetSize(46, 46); icon:SetPoint("CENTER", well)
+        icon:SetTexture(MEDIA .. (p.icon or ns.RING_STYLES[p.ring.style].tex)); icon:SetSize(38, 38); icon:SetPoint("CENTER", well)
         local tex = p.trail.enabled and ns.TRAIL_STYLES[p.trail.style]
         local sub
         if tex then
             sub = b:CreateTexture(nil, "OVERLAY", nil, 1)
-            sub:SetTexture(MEDIA .. tex.tex); sub:SetSize(14, 14); sub:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -1, 1)
+            sub:SetTexture(MEDIA .. tex.tex); sub:SetSize(12, 12); sub:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -1, 1)
             if p.trail.additive then sub:SetBlendMode("ADD") end
         end
         local name = Text(b, 12, C.text, "LEFT")
-        name:SetPoint("LEFT", well, "RIGHT", 8, 0); name:SetWidth(cw - 64)
+        name:SetPoint("LEFT", well, "RIGHT", 7, 0); name:SetWidth(cw - 53)
         name:SetText(p.name)
         table.insert(tints, function()
             if not b:IsVisible() then return end
@@ -1701,20 +1827,14 @@ local function BuildLooks(page)
         end)
         b:SetScript("OnEnter", function() bg:SetColorTexture(unpack(C.cardHi)) end)
         b:SetScript("OnLeave", function() bg:SetColorTexture(unpack(b.on and C.cardHi or C.card)) end)
-        b:SetScript("OnClick", function()
-            ns.ClearRolled()
-            ns.ApplyPreset(i)
-            Sound(true)
-            Refresh()
-            ns.Print("look applied: |cffffffff" .. p.name .. "|r")
-        end)
+        b:SetScript("OnClick", function() Put(i) end)
         Tooltip(b, p.name, p.desc or (ns.RING_STYLES[p.ring.style].name .. " ring  \194\183  " .. (tex and (tex.name .. " trail") or "no trail")))
         cards[i] = { b = b, bg = bg }
-    end
+    end end
     page.cards = cards
     table.insert(refreshers, function()
         local rolled, cur = UI.RolledName(), ns.WearingLook()
-        for i, c in ipairs(cards) do
+        for i, c in pairs(cards) do
             c.b.on = (i == cur)
             c.bg:SetColorTexture(unpack(c.b.on and C.cardHi or C.card))
             if c.b.on then c.b:SetBorderColor(C.accent[1], C.accent[2], C.accent[3], 1) else c.b:SetBorderColor(unpack(C.line)) end

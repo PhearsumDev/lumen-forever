@@ -15,7 +15,7 @@ M.SetAllPoints = function(s, r) s._pts = {}; s:SetPoint("TOPLEFT", r or rawget(s
 M.CreateTexture = function(s, n, layer, _, sub) local t = CreateFrame("Texture", n, s); t._layer, t._sub = layer or "ARTWORK", sub or 0; return t end
 M.SetColorTexture = function(s, r, g, b, a) s._tex, s._ct = nil, { r, g, b, a or 1 } end
 M.SetTexture = function(s, p) assert(type(p) == "string"); s._tex, s._ct = p, nil end
-M.SetTexCoord = function(s, a, b, c, d, e) if e then s._tc = nil; s._turn = true else s._tc = { a, b, c, d }; s._turn = nil end end
+M.SetTexCoord = function(s, a, b, c, d, ...) if ... then s._tc = nil; s._turn = { a, b, c, d, ... } else s._tc = { a, b, c, d }; s._turn = nil end end
 M.SetRotation = function(s, a) s._rot = a end
 M.SetTextColor = function(s, r, g, b, a) s._col = { r, g, b, a or 1 } end
 M.SetJustifyH = function(s, j) s._just = j end
@@ -34,6 +34,10 @@ local function Tell(o, ev)
 end
 M.Hide = function(s) local was = s:IsVisible(); s._shown = false; if was then if s._scripts.OnHide then s._scripts.OnHide(s) end Tell(s, "OnHide") end end
 M.Show = function(s) local was = s:IsVisible(); s._shown = true; if not was and s:IsVisible() then if s._scripts.OnShow then s._scripts.OnShow(s) end Tell(s, "OnShow") end end
+M.SetStartPoint = function(s, p, rel, x, y) s._a = { rel, x, y } end
+M.SetEndPoint = function(s, p, rel, x, y) s._b = { rel, x, y } end
+M.SetThickness = function(s, t) s._th = t end
+M.CreateLine = function(s, n, layer, _, sub) local t = CreateFrame("Line", n, s); t._layer, t._sub = layer or "ARTWORK", sub or 0; return t end
 local XF = { LEFT = 0, RIGHT = 1 }
 local function fx(p) return p:find("LEFT") and 0 or p:find("RIGHT") and 1 or .5 end
 local function fy(p) return p:find("TOP") and 1 or p:find("BOTTOM") and 0 or .5 end
@@ -86,6 +90,14 @@ function Dump(root)
                 swt = rawget(o, "_swt"), swc = rawget(o, "_swc"), k = rawget(o, "_cs") and (NOW - o._cs) / o._cl }
         end
     end
+    for i, o in ipairs(ALL) do
+        if o._kind == "Line" and o:IsVisible() and Under(o) and rawget(o, "_a") then
+            local l, b = Rect(o._a[1])
+            local lvl, q, clip = 0, o._parent, nil
+            while q and q ~= root do if rawget(q, "_clip") and not clip then clip = { Rect(q) } end; lvl = lvl + (q._level > 1 and q._level or 1); q = rawget(q, "_parent") end
+            out[#out + 1] = { kind = "Line", l = l + o._a[2], b = b + o._a[3], r = l + o._b[2], t = b + o._b[3], th = o._th, a = 1, lvl = lvl, layer = LAYERS[o._layer], sub = o._sub, i = i, vc = o._vc, add = true, clip = clip }
+        end
+    end
     return out, { Rect(root) }
 end
 ColorPickerFrame = CreateFrame("Frame"); ColorPickerFrame._shown = false
@@ -107,6 +119,8 @@ function Problems(page, where)
             if o._kind == "FontString" then
                 local w, h = rawget(o, "lumenFitW"), rawget(o, "lumenFitH")
                 if w and o:GetStringWidth() > w + .5 or h and o:GetStringHeight() > h + .5 then out[#out + 1] = where .. ": too big (" .. math.floor(w and o:GetStringWidth() or o:GetStringHeight()) .. "/" .. (w or h) .. "): " .. o._text:sub(1, 60) end
+                if rawget(o, "_w") > 0 and not w then for word in o._text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gmatch("%S+") do
+                    if PYW(word, o._fs or 12) > o._w + 2 then out[#out + 1] = where .. ": word too long for its space: " .. word end end end
                 if o._fs and o._fs < 10 and not o._text:find("^v%d") then out[#out + 1] = where .. ": small " .. o._fs .. ": " .. o._text:sub(1, 50) end
             end
         end
