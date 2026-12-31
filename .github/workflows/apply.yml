@@ -1,0 +1,48 @@
+name: Apply update
+on:
+  push:
+    branches: [lumen-1.22.2]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: |
+          test -f update.txt || exit 0
+          sudo apt-get install -y libcairo2 fonts-dejavu-core
+          pip install lupa pillow==13.0.0 numpy==2.5.3 cairocffi==1.7.1 fonttools brotli
+          python - <<'EOF'
+          import os
+          L = open("update.txt", encoding="utf-8").read().replace("\u00a7", "\u0060").split("\n"); i = 0
+          while i < len(L) - 1:
+              _, kind, n, path = L[i].split(" "); body = L[i + 1:i + 1 + int(n)]; i += 1 + int(n)
+              if kind == "M":
+                  old = open(path, encoding="utf-8").read().split("\n")[:-1]; new = []; at = j = 0
+                  while j < len(body):
+                      a, k = map(int, body[j][1:].split(" "))
+                      if body[j][0] == "d": new += old[at:a - 1]; at = a - 1 + k; j += 1
+                      else: new += old[at:a]; at = max(at, a); new += body[j + 1:j + 1 + k]; j += 1 + k
+                  body = new + old[at:]
+              open(path, "w", encoding="utf-8").write("\n".join(body) + "\n")
+          EOF
+          python tools/locales/gen_locales.py
+          python tools/textures.py
+          npm pack @fontsource/ysabeau@6.0.0 && tar xf fontsource-ysabeau-6.0.0.tgz
+          python tools/screenshots.py package media 2 7
+          rm -rf package fontsource-ysabeau-6.0.0.tgz update.txt
+          python test/run.py
+          git add -A
+          git diff --cached --stat HEAD | cat
+          git rm -q --cached media/2-settings.png media/7-class-looks.png .github/workflows/apply.yml
+          test "$(git write-tree)" = 5ec63797c739c449fb54b5e27245aa0e45685dc7
+          git add -A
+          echo "whole tree: $(git write-tree)"
+          git config user.name "PhearsumDev"
+          git config user.email "373687226+PhearsumDev@users.noreply.github.com"
+          git commit -q -m "Lumen 1.22.2"
+          git push
